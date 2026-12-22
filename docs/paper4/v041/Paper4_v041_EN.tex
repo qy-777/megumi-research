@@ -73,6 +73,29 @@ In theoretical computer science, one-way communication complexity~\cite{kushilev
 \paragraph{Distributed Dispatching, Infrastructure-Aware Routing, and Event-Triggered Control.}
 Goren, Vargaftik, and Moses~\cite{goren2020dispatching} study distributed dispatching in the parallel server model, showing that when multiple dispatchers act concurrently, naive queue-length visibility causes herding (an ``information paradox''), which they resolve via distributed protocols (\emph{Tidal Water Filling}) that account for other dispatchers. In multi-agent LLM orchestration, Kabir, Zheng, and Lou~\cite{kabir2026inframind} introduce \textsc{INFRAMIND}, a hierarchical reinforcement-learning framework coupling task planning with live serving telemetry (queue depths, KV-cache utilization, and deadlines). Our organizational extensions share this systems motivation, but our simulations are stylized single-specialist models rather than full-cluster systems; we do not claim numerical superiority over multi-dispatcher or LLM serving frameworks. Finally, our dynamic state-tracking study draws on event-triggered control~\cite{heemels2012etc}, enforcing a real $1$-bit payload per trigger and auditing both active payload bits and timing/silence information.
 
+\subsection{Why Siloed Literatures Missed the Unified Law: The MEGUMI Lens}\label{sec:megumi_lens}
+Each of the three traditions above studies only one slice of organizational coordination: bounded-communication auctions isolate static one-shot message budgets without intertemporal state depletion; communication complexity isolates worst-case zero-error bits without Bayesian welfare or action-history externalities; and event-triggered control isolates continuous sensor feedback without bilateral speaker-reversal bounds or multi-action mode counting.
+
+This paper originates from the \textbf{MEGUMI} research framework~\cite{megumi_repo,megumi_zenodo}, whose core axiom is that \emph{every agent action simultaneously consumes scarce resources, carries intertemporal opportunity costs, and emits an information signal that reshapes future decisions}. Viewing communication through this single lens naturally unifies all four findings of this paper (Table~\ref{tab:megumi_p4_en}): (1) encoding/decoding of private types yields the $+1$-bit bilateral bound and its multi-dim/multi-action breakdowns; (2) per-bit resource costs across $1$-to-$N$ topology yield the broadcast-amortization threshold; (3) intertemporal maintenance depletion turns static protocols catastrophic; and (4) action information externalities allow public action logs to replace active messaging completely under observable dynamics, reserving active bits for event-triggered shock corrections.
+
+\begin{table}[t]
+\centering
+\caption{How MEGUMI primitives unify the four disconnected slices of Paper 4.}
+\label{tab:megumi_p4_en}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{ll}
+\toprule
+MEGUMI Primitive & Role in Paper 4 \\
+\midrule
+Private information \& encoding/decoding & Bilateral $+1$-bit direction bound (Theorem~\ref{thm:1d}) \& multi-dim / multi-action breakdowns \\
+Resource consumption \& topology & Per-bit fee $\lambda$ across $1$-to-$N$ requesters $\implies$ broadcast threshold $\Delta < \lambda(1 - 1/N)$ \\
+Intertemporal opportunity cost & Accepting orders drains maintenance capital $K_t$, making static 1-bit protocols fail \\
+Action information externality & Public action history $(a_0,\dots,a_{t-1})$ reconstructs $\hat{K}_t$ at $0$ active bits \\
+Noisy state shocks \& channel accounting & Real $1$-bit event-triggered coding vs.\ periodic schedules \& timing-flag fees \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
 \section{Bilateral Communication Direction Theory}\label{sec:theory}
 
 \subsection{Formal Model and Definitions}\label{sec:model}

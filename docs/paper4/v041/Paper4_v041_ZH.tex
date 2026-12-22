@@ -74,6 +74,29 @@ Marschak 与 Radner~\cite{marschak1972team}（第 2--4 章）奠定了共同利�
 \paragraph{分布式调度、基础设施感知路由与事件触发控制。}
 Goren、Vargaftik 与 Moses~\cite{goren2020dispatching} 在并行服务器模型中指出，多调度器并发决策时完整队列信息会引发羊群效应，并提出考虑其他调度器存在的 \emph{Tidal Water Filling} 协议。在多智能体 LLM 编排中，Kabir、Zheng 与 Lou~\cite{kabir2026inframind} 提出 \textsc{INFRAMIND}，将任务规划与实时队列、KV 缓存及截止时间耦合。本文的组织扩展共享这一系统动机，但仿真基于单专家抽象模型，不声称在系统层面数值击败上述框架。动态状态跟踪借鉴了事件触发控制~\cite{heemels2012etc}，但我们强制采用真实 $1$ 比特载荷，并独立核算主动比特、边际符号熵与非同步链路计时费用。
 
+\subsection{为什么现有研究没有统一做出这一结果：MEGUMI 视角与原语映射}\label{sec:megumi_lens_zh}
+上述三组经典文献各自只切开了组织协作的一个侧面：有限通信拍卖只研究静态单轮消息预算，不涉及跨期资源损耗；通信复杂度只研究最坏情况零误差比特数，不涉及贝叶斯期望福利与行动历史外部性；事件触发控制只研究连续传感反馈，不涉及双边反转通信方向的上界与多动作模式计数。
+
+本文直接出发自 \textbf{MEGUMI} 研究框架~\cite{megumi_repo,megumi_zenodo} 的核心第一性原理：\textbf{主体的每一次行动都同时消耗稀缺资源、产生跨期机会成本，并释放改变未来决策的信息信号}。正是这一统一视角，将四个原本割裂的问题自然串联在同一条因果链上（表~\ref{tab:megumi_p4_zh}）：（1）私人信息的表达与解码导出单维 $+1$ 比特方向上界及多维/多动作击穿边界；（2）资源消耗叠加一对多组织拓扑导出广播摊销临界条件 $\Delta < \lambda(1-1/N)$；（3）跨期维护资本损耗揭示静态最优通信协议在动态组织中的崩溃；（4）行动的信息外部性导出公开行动历史以 $0$ 比特替代主动通信，以及私人冲击下的真实 $1$ 比特事件触发同步。
+
+\begin{table}[t]
+\centering
+\caption{MEGUMI 核心原语如何统一串联 Paper 4 的四类机制。}
+\label{tab:megumi_p4_zh}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{ll}
+\toprule
+MEGUMI 原语 & Paper 4 中的具体角色 \\
+\midrule
+私人信息与表达/解码 & 双边 $+1$ 比特方向上界（定理~\ref{thm:1d}）及多维/三动作全局最优反例 \\
+资源消耗与组织拓扑 & 每比特费 $\lambda$ 叠加 $1$ 对 $N$ 请求者 $\implies$ 广播摊销临界条件 $\Delta < \lambda(1 - 1/N)$ \\
+跨期机会成本 & 接单消耗维护资本 $K_t$，导致静态 $1$ 比特协议在动态组织中崩溃 \\
+行动的信息外部性 & 公开行动历史 $(a_0,\dots,a_{t-1})$ 以 $0$ 主动比特重建维护状态 $\hat{K}_t$ \\
+私人冲击与信道核算 & 真实 $1$ 比特事件触发编码 vs.\ 周期编码与非同步链路计时费用 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
 \section{双边通信方向理论}\label{sec:theory}
 
 \subsection{形式化定义与定理 1}
