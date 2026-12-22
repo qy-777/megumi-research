@@ -1,0 +1,264 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{xeCJK}
+\setCJKmainfont[BoldFont=Microsoft YaHei]{SimSun}
+\setCJKsansfont{Microsoft YaHei}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\hypersetup{colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black}
+
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{definition}{定义}
+\newtheorem{remark}{注记}
+
+\title{\textbf{谁应该发声？}\\
+\large 智能体团队中反转通信方向的代价}
+\author{孙武 (Wu Sun)\\
+\small MEGUMI 研究计划 --- 工作论文 v0.4.1（发布候选版）}
+\date{2026 年 12 月}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+当两个智能体各自掌握联合决策所需的部分私人信息时，协议设计者通常会追问“该传多少比特”，却很少追问“应该由谁先发消息”。本文聚焦于一个核心问题：如果保持决策目标不变，仅将单向一次消息的发送方与接收方互换，需要多传多少信息才能复现原来的判断？在单维阈值协调模型（$a = \mathbf{1}\{v > c\}$）、可积独立类型与最优贝叶斯阈值解码下，我们证明任意一方的 $M$ 条消息协议均可由反向的 $M+1$ 条消息几乎处处（且在为零概率消息赋予有限阈值后逐状态）精确复现；因此，增加 $1$ 比特即可为选错发声方向提供最坏情况保证（对一切 $b \ge 0$ 有 $W^*_{E \to R}(b) \le W^*_{R \to E}(b+1)$）。在任意多维私人信息下，二元动作仅在正整数预算 $1$ 比特对 $2$ 比特处保留这一保证。越过该边界后，保证严格失效：我们构造并证明了两个精确全局最优反例，分别在多维私人信息下使前向最优 $2$ 比特严格击败反向最优 $3$ 比特（$0.500$ 对 $0.375$），在三动作执行空间下使前向最优 $1$ 比特严格击败反向最优 $2$ 比特（$1.000$ 对 $13/18 \approx 0.7222$）。在组织扩展中，我们推导出广播摊销的精确解析阈值 $\Delta < \lambda(1 - 1/N)$，并在 $1{,}024$ 个全新确认世界（$2{,}048$ 条轨迹）上完成九协议有限期贝尔曼公平对照：在确定性动力学下，公开行动历史以 $0$ 主动比特完全替代通信；在基准私人冲击与同步可观察沉默链路上，真实 $1$ 比特事件触发编码以 $0.1302$ 主动比特/期（边际符号熵 $0.6505$ 比特/期）恢复完整状态增量福利的 $99.75\%$，并显著击败同速率开发集调优周期基线（$+0.0346$，$95\%$ 置信区间 $[+0.0328, +0.0364]$）；但当周期时槽与可预测冲击相位对齐，或非同步链路需支付触发标志费时，这一优势会显著收窄乃至反转。
+\end{abstract}
+
+\section{引言：先看一次具体的接单决策}\label{sec:intro}
+
+设想一位共享专家（例如值班可靠性工程师、专用 GPU 推理节点或资深法务审核员）负责处理紧急任务。请求者（$R$）知道立刻处理该任务能多挽回多少损失，记为私人价值 $v \in \mathbb{R}$；专家（$E$）知道放下手头维护或排队工作的机会成本，记为私人成本 $c \in \mathbb{R}$。双方共享同一组织目标：当且仅当 $v > c$ 时接单（$a = 1$），否则拒绝或延期（$a = 0$），共同收益为 $u(v, c, a) = a(v - c)$。
+
+在带宽、时延或上下文窗口受限的条件下，团队只允许进行\textbf{单向、单轮、定长 $b$ 比特}的消息传递，由接收方直接拍板，不存在第二轮交互。协议设计者面临两种架构选择：
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{专家发声（$E \to R$）}：专家将成本 $c$ 压缩为 $b$ 比特发给请求者，请求者结合 $v$ 决定接单或拒绝。
+    \item \textbf{请求者发声（$R \to E$）}：请求者将价值 $v$ 压缩为 $b$ 比特发给专家，专家结合 $c$ 决定接单或拒绝。
+\end{itemize}
+反转箭头同时交换了两项权利：谁负责压缩私人信息，以及谁掌握最终拍板权。
+
+先用一个手算例检验直觉。令专家成本 $c$ 在 $\{2, 4, 6, 8\}$ 上等概率分布（均值为 $5$），请求者价值 $v$ 独立地在 $\{2, 5, 9\}$ 上等概率分布（均值为 $16/3$）。观察同一笔订单下的四种局面：
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{零通信}：若由请求者凭先验拍板，仅在 $v > \mathbb{E}[c] = 5$（即 $v=9$）时接单，期望福利为 $\frac{1}{3}(9 - 5) = 1.333$；若由专家凭先验拍板，在 $c < \mathbb{E}[v] = 16/3$（即 $c \in \{2, 4\}$）时接单，期望福利为 $\frac{1}{2}(\frac{16}{3} - 3) = 1.167$。可见零通信时已经存在“谁拍板更优”的事前选择（$W_0^* = 1.333$），评估任何通信协议都必须以此为起点。
+    \item \textbf{专家发 $1$ 比特（$M = 2$）}：专家在 $c \in \{2, 4\}$ 时发 $m_1$（条件均值 $\mu_1 = 3$），在 $c \in \{6, 8\}$ 时发 $m_2$（条件均值 $\mu_2 = 7$）。请求者收到 $m_k$ 后当且仅当 $v > \mu_k$ 时接单。
+    \item \textbf{请求者反向复现}：表~\ref{tab:six_cell_zh} 列出了上述协议的全部六格动作。把每一行看作请求者的二元响应模式 $(a(v, m_1), a(v, m_2))$，响应模式只有三种：$(0,0)$（双拒）、$(1,0)$（低价才接）与 $(1,1)$（双接）。因此，反向只需用 $\lceil \log_2 3 \rceil = 2$ 比特定长编码发送模式编号（如 \texttt{00}、\texttt{01}、\texttt{10}），专家收到后按自己的 $c$ 算出原本会发 $m_1$ 还是 $m_2$，查表即可逐格复现。
+    \item \textbf{全信息基准}：若双方互知 $(v, c)$，则在 $v > c$ 的所有组合接单，期望福利为 $W_{\text{full}} = \mathbb{E}[(v - c)_+]$。
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{贯穿接单手算例的六格动作表（$c \in \{2,4,6,8\}$ 均匀；$m_1=\{2,4\}\Rightarrow\mu_1=3$，$m_2=\{6,8\}\Rightarrow\mu_2=7$）。}
+\label{tab:six_cell_zh}
+\begin{tabular}{lccc}
+\toprule
+请求者价值 $v$ & 收到 $m_1$ ($\mu_1 = 3$) & 收到 $m_2$ ($\mu_2 = 7$) & 响应模式 $(a_1, a_2)$ \\
+\midrule
+$v = 2$ & 拒绝 ($a=0$) & 拒绝 ($a=0$) & $(0, 0)$ --- 双拒 \\
+$v = 5$ & 接单 ($a=1$) & 拒绝 ($a=0$) & $(1, 0)$ --- 低价才接 \\
+$v = 9$ & 接单 ($a=1$) & 接单 ($a=1$) & $(1, 1)$ --- 双接 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{相关工作：三组文献的实质争论}\label{sec:related}
+
+\paragraph{团队决策理论与有限通信拍卖。}
+Marschak 与 Radner~\cite{marschak1972team}（第 2--4 章）奠定了共同利益下分散决策的团队理论，但未隔离定长单向信道反转方向时的额外比特代价。Blumrosen、Nisan 与 Segal~\cite{blumrosen2007auctions}（第 3 节与定理 1）研究了极低通信量拍卖中的阈值策略与不对称福利损失；与战略拍卖不同，本文在偏好一致的团队框架下剥离激励扭曲，纯粹刻画交换信息压缩权与最终拍板权的方向代价。
+
+\paragraph{单向通信复杂度与经典 \textsc{INDEX} 指数分离。}
+单向通信复杂度理论~\cite{kushilevitz1997cc}（第 4 章第 4.2 节）通过经典 \textsc{INDEX} 问题揭示了方向不对称的极限：索引方持有 $2^b$ 个位置之一 $x \in \{1, \dots, 2^b\}$，另一方持有全支撑二元向量 $y \in \{0, 1\}^{2^b}$。在单向、零误差要求下，正向只需 $b$ 比特传递索引，反向却需要 $2^b$ 比特（任意两个不同向量的碰撞必在差异坐标上出错）。但该经典结论针对最坏情况零误差，不能直接外推至允许近似解码的期望福利。第~\ref{sec:counterexamples} 节将 \textsc{INDEX} 几何结构引入期望福利博弈，证明即便允许最优多数表决解码，$+1$ 比特上界依然严格失效。
+
+\paragraph{分布式调度、基础设施感知路由与事件触发控制。}
+Goren、Vargaftik 与 Moses~\cite{goren2020dispatching} 在并行服务器模型中指出，多调度器并发决策时完整队列信息会引发羊群效应，并提出考虑其他调度器存在的 \emph{Tidal Water Filling} 协议。在多智能体 LLM 编排中，Kabir、Zheng 与 Lou~\cite{kabir2026inframind} 提出 \textsc{INFRAMIND}，将任务规划与实时队列、KV 缓存及截止时间耦合。本文的组织扩展共享这一系统动机，但仿真基于单专家抽象模型，不声称在系统层面数值击败上述框架。动态状态跟踪借鉴了事件触发控制~\cite{heemels2012etc}，但我们强制采用真实 $1$ 比特载荷，并独立核算主动比特、边际符号熵与非同步链路计时费用。
+
+\section{双边通信方向理论}\label{sec:theory}
+
+\subsection{形式化定义与定理 1}
+
+\begin{definition}[双边协调博弈]
+请求者 $R$ 与专家 $E$ 分别观测独立且可积的私人类型 $v \in \mathcal{V}$ 与 $c \in \mathcal{C}$（$\mathbb{E}[|v|], \mathbb{E}[|c|] < \infty$，先验分布 $F_V, F_C$ 共同已知），共同选择动作 $a \in \mathcal{A}$ 以最大化期望效用 $\mathbb{E}[u(v, c, a)]$。单维阈值模型中，$\mathcal{A} = \{0, 1\}$，$u(v, c, a) = a(v - c)$，平局按固定规则 $a = \mathbf{1}\{v > \mu\}$ 打破。
+\end{definition}
+
+零通信时事前最优拍板权限的期望毛福利为：
+\begin{equation}\label{eq:w0_zh}
+    W_0^* = \max\!\Big\{\mathbb{E}\big[(v - \mathbb{E}[c])_+\big],\; \mathbb{E}\big[(\mathbb{E}[v] - c)_+\big]\Big\}.
+\end{equation}
+
+\begin{theorem}[单维 $+1$ 比特方向上界]\label{thm:1d}
+在单维阈值模型、可积独立类型与固定平局规则下，任意采用最优贝叶斯阈值解码的 $M$ 消息单向协议 $(m_E, d_R)$，均可由反向 $(M+1)$ 消息协议 $(m_R^{\text{sim}}, d_E^{\text{sim}})$ 几乎处处复现（为零概率消息指定任意有限阈值后可逐状态复现）。允许反向重新优化后，对一切 $b \ge 0$ 成立：
+\begin{equation}\label{eq:1bit_bound_zh}
+    W^*_{E \to R}(b) \le W^*_{R \to E}(b + 1) \qquad \text{且} \qquad W^*_{R \to E}(b) \le W^*_{E \to R}(b + 1).
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+对任意 $M$ 消息编码 $m_E$，每个正概率消息 $k$ 有有限条件均值 $\mu_k = \mathbb{E}[c \mid m_E(c) = k]$（零概率消息赋任意有限值），最优解码为 $\mathbf{1}\{v > \mu_k\}$。将 $\{\mu_k\}$ 升序排列并合并重合值，得 $K' \le M$ 个严格递增阈值 $\tilde{\mu}_1 < \dots < \tilde{\mu}_{K'}$，将实数轴划分为 $K'+1 \le M+1$ 个区间。对任意 $v$，响应向量 $r(v) = (\mathbf{1}\{v > \tilde{\mu}_1\}, \dots, \mathbf{1}\{v > \tilde{\mu}_{K'}\})$ 满足单交叉性，由区间编号 $s(v) = \sum_{j=1}^{K'} \mathbf{1}\{v > \tilde{\mu}_j\} \in \{0, \dots, K'\}$ 唯一决定。反向协议中 $R$ 发送 $s(v)$，$E$ 算出 $m_E(c)$ 的阈值秩 $j$ 并执行 $\mathbf{1}\{s(v) \ge j\}$，与原协议逐状态一致。对 $M = 2^b$，$M+1 \le 2^{b+1}$ 恰落入 $b+1$ 比特定长载荷；允许反向在所有 $(b+1)$ 比特协议中重新优化只能弱提升期望福利，即得~\eqref{eq:1bit_bound_zh}。
+\end{proof}
+
+\paragraph{紧性构造。}
+取 $M$ 个互异成本 $c_1 < \dots < c_M$ 与 $M+1$ 个价值 $v_0 < c_1 < v_1 < \dots < c_M < v_M$（均具正概率且无平局）。前向 $M$ 消息无损传递 $c$ 达 $W_{\text{full}}$；反向若仅用至多 $M$ 条消息，由抽屉原理必合并某对 $v_a < v_b$，在其间某正概率成本 $c_k \in (v_a, v_b)$ 上无法同时接 $v_b$ 拒 $v_a$，必产生严格福利损失。
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs_v03/fig1_mechanism_6cell_ZH.pdf}
+\caption{\textbf{定理~\ref{thm:1d} 与命题~\ref{prop:binary} 的核心机制（手算例）。} (a) 前向 $1$ 比特协议诱导 $3$ 种有序响应模式。(b) 反向 $2$ 比特编码覆盖全部 $3$ 种单调模式；第 $4$ 种模式 $(0,1)$ 在一维阈值下被单交叉性排除，仅在一般二元任务中出现。}
+\label{fig:mechanism_zh}
+\end{figure}
+
+\begin{proposition}[一般二元动作 $1$ 比特上界]\label{prop:binary}
+在任意多维私人信息与任意共同效用下，只要 $|\mathcal{A}| = 2$，对正整数预算 $b = 1$（$M = 2$），任意 $1$ 比特协议至多诱导 $2^2 = 4$ 种二元响应模式，因而可由反向 $2$ 比特协议逐状态复现：$W^*_{A \to B}(1) \le W^*_{B \to A}(2)$。
+\end{proposition}
+
+\section{打破上界的两个精确全局最优反例}\label{sec:counterexamples}
+
+一旦允许 $b \ge 2$ 且私人信息多维，或允许动作空间 $|\mathcal{A}| \ge 3$，响应模式上限 $A^M$ 超过 $2^{b+1}$，失去单调序结构后 $+1$ 比特上界严格失效：
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{反例 1（多维私人信息，2 比特 $>$ 3 比特）}：$A$ 均匀观测索引 $x \in \{0,1,2,3\}$，$B$ 独立均匀观测符号向量 $y \in \{-1,+1\}^4$，$a \in \{0,1\}$，$u = a \cdot y_x$。前向 $2$ 比特无损传 $x$ 得 $W^*_{A \to B}(2) = 32/64 = \mathbf{0.500}$。反向 $3$ 比特将 $16$ 个互异向量分为至多 $8$ 组，每组内按坐标多数表决得代表向量 $m^{(j)}$，至多 $1$ 个向量与 $m^{(j)}$ 相等，其余各点汉明距离至少为 $1$，故总损失至少 $16 - 8 = 8$。按汉明距离 $1$ 两两配对达界，证得反向全局最优 $W^*_{B \to A}(3) = (32 - 8)/64 = \mathbf{0.375}$（缺口 $+0.125$）。
+    \item \textbf{反例 2（三动作执行，$|\mathcal{A}|=3$，1 比特 $>$ 2 比特）}：$x \in \{0,1\}$ 均匀，$y=(y_0,y_1) \in \{0,1,2\}^2$ 独立均匀，$u = \mathbf{1}\{a = y_x\}$。前向 $1$ 比特得 $W^*_{A \to B}(1) = \mathbf{1.000}$。反向 $2$ 比特用 $4$ 组覆盖 $9$ 个互异点，总损失至少 $9 - 4 = 5$；按 $y_0$ 分行并将第 $3$ 行拆为 $2$ 与 $1$（组大小 $3,3,2,1$，损失 $2,2,1,0$）恰好达界（图~\ref{fig:counterexamples_zh}(b)），子集动态规划（$512$ 子集）独立核验得 $W^*_{B \to A}(2) = \mathbf{13/18 \approx 0.7222}$（缺口 $+0.2778$）。
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs_v03/fig2_counterexamples_ZH.pdf}
+\caption{\textbf{打破 $+1$ 比特上界的精确全局最优反例。} (a) 多维二元与三动作精确对比。(b) 三动作九宫格的最优 $4$ 组划分（总损失 $5/18$）。}
+\label{fig:counterexamples_zh}
+\end{figure}
+
+\section{连续分布核验与广播成本摊销}\label{sec:broadcast}
+
+在 $4{,}096$ 个独立幂律连续世界（$p_a, p_b \in [0.35, 4.0]$）中，$0/4{,}096$ 违背定理~\ref{thm:1d}；零通信 $W_0^* = 0.147106$，全信息 $W_{\text{full}} = 0.167347$；平均绝对方向差从 $1$ 比特的 $0.00257$（占总信息增益 $12.7\%$）收缩 $87.5\%$ 至 $2$ 比特的 $0.00032$（$1.6\%$）；镜像方向差残差 $\le 10^{-8}$，福利损失镜像误差 $\le 3.34 \times 10^{-5}$。
+
+若 $1$ 位专家服务 $N \ge 1$ 位请求者，单比特通信费为 $\lambda \ge 0$，记双边毛福利差 $\Delta = W_R - W_E$。专家 $1$ 比特广播（$W_E - \lambda/N$）严格优于请求者单播（$W_R - \lambda$）当且仅当：
+\begin{equation}\label{eq:bcast_zh}
+    \Delta < \lambda\left(1 - \frac{1}{N}\right),
+\end{equation}
+而当 $\Delta = \lambda(1 - 1/N)$（含 $N=1, \Delta=0$）时双方精确打平。仅当 $0 < \Delta < \lambda$ 时，存在反转阈值 $N > \lambda/(\lambda - \Delta)$（例如 $\lambda=0.010, \Delta=0.006$ 在 $N \ge 3$ 反转）；若 $\Delta \ge \lambda$（例如 $\Delta=0.012$）或 $\lambda=0$ 且 $\Delta>0$，则无论 $N$ 多大都不会反转。在 $4{,}096$ 个世界中（图~\ref{fig:broadcast_zh}），$N \in \{4, 16, 64\}$ 时总体专家胜率为 $94.65\%$、$96.19\%$、$96.58\%$，而在 $2{,}049$ 个双边请求者占优世界中的条件反转率为 $89.31\%$、$92.39\%$、$93.17\%$。需注意，接收端解码费、报价过期或并发争抢容量都会削弱广播复用。
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs_v03/fig3_broadcast_flip_ZH.pdf}
+\caption{\textbf{广播摊销解析边界与经验分布。} (a) 解析边界 $\Delta/\lambda = 1 - 1/N$ 与永不反转区 ($\Delta \ge \lambda$)。(b) 总体胜率 ($n=4{,}096$) 与条件反转率 ($n=2{,}049$)。}
+\label{fig:broadcast_zh}
+\end{figure}
+
+\section{动态维护资本与九协议公平对照}\label{sec:d4}
+
+在 $4{,}096$ 个 $128$ 期动态维护资本世界中，静态请求者 $1$ 比特协议每百期接单 $70.42$ 次，但将 $K_t$ 耗至 $0.0978$，引发 $24.82$ 次事故（净福利 $-0.3175$）；动态专家 $1$ 比特协议将事故降至 $6.32$ 次（$-74.5\%$，净福利 $+0.0146$），同时接单量降至 $36.66$ 次/百期。
+
+当初始状态 $K_0 = 0.85$ 与确定性转移 $(d, r)$ 共同已知时，公开行动历史 $(a_0, \dots, a_{t-1})$ 逐期精确重建 $K_t$（$0$ 主动比特）。加入私人冲击（每期 $15\%$ 概率发生 $-0.30$ 或 $+0.20$ 冲击）后，所有协议共享同一有限期未折扣贝尔曼阈值（$\gamma=1, T=128, N_{\text{grid}}=101$，行动后先裁剪再叠加下期冲击；详见附录~\ref{app:tech_zh}）：
+\begin{equation}\label{eq:bellman_zh}
+    \tau_t^*(K) = \mathbb{E}[c_{\text{base}}] + \big[L(K_A) - L(K_R)\big] + \big[J_{t+1}^{\text{post}}(K_R) - J_{t+1}^{\text{post}}(K_A)\big].
+\end{equation}
+
+我们在独立开发集（$256$ 世界）上从 $7$ 个候选码本中调优 \texttt{P}（非所有周期协议的全局最优）并估计目标发送率（$r=0.1290$ 比特/期，对应 $16$ 或 $17$ 个预定时槽），随后在 $1{,}024$ 个全新确认世界（$2{,}048$ 条轨迹）上完成九协议公平对照（表~\ref{tab:d4_zh} 与图~\ref{fig:d4_zh}；注意 \texttt{E} 与 \texttt{E0} 在本轮配置相同，属于同一协议评估而非两次独立验证）：
+
+\begin{table}[t]
+\centering
+\caption{九协议有限期贝尔曼公平对照（$1{,}024$ 确认世界，$2{,}048$ 轨迹，$T=128, \gamma=1, N_{\text{grid}}=101$，基准私人冲击）。无冲击时 \texttt{H}、\texttt{P}、\texttt{C}、\texttt{E}/\texttt{E0}、\texttt{F} 完全一致（$+0.125317$），旧周期 \texttt{L} 跌至 $+0.117205$。}
+\label{tab:d4_zh}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+协议 & 净福利 & 事故/百期 & 接单/百期 & 主动比特/期 & 边际熵 $H(S)$ & $|K-\hat{K}|$ \\
+\midrule
+\texttt{H} 仅历史 & $-0.016591$ & $7.08$ & $28.34$ & $0.0000$ & $0.0000$ & $0.3095$ \\
+\texttt{L} 旧周期（诊断） & $+0.042419$ & $3.65$ & $24.64$ & $0.1484$ & $0.7507$ & $0.1686$ \\
+\texttt{P} / \texttt{S\_per} 开发集调优周期 & $+0.048703$ & $3.35$ & $23.76$ & $0.1290$ & $0.6827$ & $0.1463$ \\
+\quad 夹逼：\texttt{P16} / \texttt{P17} & $+0.0475 / +0.0491$ & $3.41 / 3.33$ & $23.8 / 23.7$ & $0.1250 / 0.1328$ & $0.668 / 0.697$ & $0.149 / 0.145$ \\
+\texttt{T} 仅时机脉冲 & $+0.053717$ & $2.22$ & $23.97$ & $0.4959^*$ & $1.0000$ & $0.0897$ \\
+\texttt{S\_ev} 同码本事件 & $+0.080971$ & $1.39$ & $22.45$ & $0.1588$ & $0.7801$ & $0.0369$ \\
+\texttt{C} 持续1b+历史 & $+0.080978$ & $1.39$ & $22.45$ & $1.0000$ & $0.4788$ & $0.0367$ \\
+\textbf{\texttt{E}/\texttt{E0} 事件触发1b} & $\mathbf{+0.083302}$ & $\mathbf{1.34}$ & $22.58$ & $\mathbf{0.1302}$ & $0.6505$ & $\mathbf{0.0016}$ \\
+\texttt{F} 完整状态参照 & $+0.083557$ & $1.35$ & $22.64$ & --- & --- & $0.0000$ \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{0.3em}
+\begin{flushleft}
+\footnotesize $^*$对 \texttt{T} 而言，$0.4959$ 为每期平均触发脉冲次数（无方向载荷比特）。
+\end{flushleft}
+\end{table}
+
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{无冲击门禁通过}：开发集调优周期 \texttt{P} 引入“保持预测”码字 $(-0.30, 0.0)$ 后，在无冲击场景与 \texttt{H}、\texttt{C}、\texttt{E}/\texttt{E0}、\texttt{F} 严格一致（$+0.125317$，状态误差 $0.0000$），消除了旧周期 \texttt{L}（$+0.117205$）的解码污染。
+    \item \textbf{非劣性与公平周期对照}：私人冲击下，\texttt{E}/\texttt{E0 $-$ F} 配对差为 $-0.000255$（单侧 $95\%$ 下界 $-0.000378 > -0.001$，通过非劣标准；$\eta_E = 99.75\%$）。在主动发送率相差仅 $0.0012$ 比特/期的配平条件下，\texttt{E} 击败 \texttt{P}（$\eta_P = 65.20\%$）达 $+0.034599$（$95\%$ 置信区间 $[+0.032768, +0.036429]$）。同码本对照 \texttt{S\_ev $-$ S\_per} $= +0.032267$（$95\%$ 置信区间 $[+0.030456, +0.034079]$），反映的是两种同码本传输机制在主动载荷未配平（$0.1588$ 对 $0.1290$，高出 $23.1\%$）下的总体差异。
+    \item \textbf{显式计时收费反例}：若非同步链路要求事件触发每期额外支付 $1$ 比特触发标志费（总计 $1 + r_E$ 比特/期），而周期协议在预定时槽免标志费（总计 $r_P$ 比特/期），则翻转单价为：
+    \[
+        \lambda_{\text{flip}} = \frac{W_E - W_P}{1 + r_E - r_P}.
+    \]
+    基准情形下 $\lambda_{\text{flip}} = 0.034599 / (1 + 0.1302 - 0.1290) = \mathbf{0.034558}$ 福利单位/比特。
+    \item \textbf{针对性反例场景（各 $256$ 新世界）}：在可预测时点冲击（\textbf{反例 A}：$t \bmod 8 = 0$，概率 $0.80$，沿用共享平均冲击率近似贝尔曼策略）下，\texttt{P} 升至 $+0.093519$（$r_P = 0.1289$），\texttt{E} 为 $+0.100195$（$r_E = 0.0848$），对应 $\lambda_{\text{flip}} = 0.006676 / (1 + 0.0848 - 0.1289) = \mathbf{0.006984}$。更关键的是\textbf{时槽对齐效应}：\texttt{P16}（$16$ 个均匀时槽恰好对齐 $t \bmod 8 = 0$）高达 $+0.099066$（与持续 \texttt{C} 的 $+0.099066$ 持平并逼近 \texttt{E} 的 $+0.100195$），而 \texttt{P17}（$17$ 个均匀时槽使整张时间表发生偏移，而非在 $16$ 个基础上额外增加 $1$ 次）骤降至 $+0.086649$。因此，可预测冲击下采用周期通信的前提是时槽与冲击相位对齐。在罕见不对称冲击（\textbf{反例 B}：$4\%$ 概率，$90\%$ 为 $-0.40$）下，仅靠时机的 \texttt{T} 即达 $+0.097870$，逼近 \texttt{E}（$+0.102306$）并超越 \texttt{P}（$+0.085881$）。
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs_v04/fig4_d4_v04_ZH.pdf}
+\caption{\textbf{九协议 D4 v0.4 结果。} (a) $1{,}024$ 个确认世界（$2{,}048$ 条轨迹）基准私人冲击下的净福利对照。(b) 反例场景敏感性：可预测冲击（反例 A）显著抬升对齐的周期协议，罕见不对称冲击（反例 B）使仅时机 \texttt{T} 逼近事件触发 \texttt{E}。}
+\label{fig:d4_zh}
+\end{figure}
+
+\section{MEGUMI 框架映射与工程指南}\label{sec:discussion}
+
+本文属于 MEGUMI 研究计划~\cite{megumi_repo,megumi_zenodo}，所有数值仿真均由独立脚本完成。工程部署建议：（1）单维阈值决策中，多给 $1$ 比特可为方向选择兜底；（2）多维状态或三动作以上路由必须显式比较双向协议；（3）一对多广播按 $\Delta < \lambda(1 - 1/N)$ 判断；（4）动态有状态团队优先利用共享行动日志，并在不可预测冲击+同步链路上选事件触发，在已知且相位对齐的冲击时间表或高计时成本链路上选周期编码。
+
+\appendix
+\section{技术附录：动态模型、协议伪代码与复现命令}\label{app:tech_zh}
+
+\paragraph{1. 动态模型、期次时序与世界参数分布。}
+周期 $T = 128$，初态 $K_0 = \hat{K}_0 = 0.85$。各世界 $w$ 通过 SplitMix64 独立抽取：$v_{\max} \sim U[0.70, 1.30]$、$c_{\max} \sim U[0.40, 0.80]$、$d \sim U[0.14, 0.28]$、$r \sim U[0.08, 0.16]$、$p_0 \sim U[0.18, 0.40]$、$C \sim U[1.60, 3.00]$。每期时序：（i）私人冲击到达（基准概率 $0.15$，$-0.30$ 占 $70\%$，$+0.20$ 占 $30\%$）并裁剪 $K_t \leftarrow \mathrm{clip}(K_t + \xi_t, 0, 1)$；（ii）专家观测 $K_t$ 并按协议编码，请求者更新 $\hat{K}_t$；（iii）请求者观测 $v_t \sim U[0, v_{\max}]$ 并执行 $a_t = \mathbf{1}\{v_t > \tau_t^*(\hat{K}_t)\}$；（iv）行动后先裁剪 $K_t^{\text{post}}$（及 $\hat{K}_t^{\text{post}}$）；（v）以概率 $p_0(1 - K_t^{\text{post}})^2$ 结算事故并扣除 $C$。
+
+\paragraph{2. 贝尔曼方程与终值条件。}
+在 $[0, 1]$ 的 $N_{\text{grid}} = 101$ 均匀网格上执行有限期逆向归纳（$\gamma = 1.0, V_T \equiv 0$）：$\tau_t^*(K) = \mathrm{clip}(0.5 c_{\max} + L(K_A) - L(K_R) + J_{t+1}^{\text{post}}(K_R) - J_{t+1}^{\text{post}}(K_A), 0, v_{\max})$，其中 $L(k) = C p_0 (1 - k)^2$，$J_{t+1}^{\text{post}}(k) = \mathbb{E}_{\xi}[V_{t+1}(\mathrm{clip}(k + \xi, 0, 1))]$（线性插值）。
+
+\paragraph{3. 协议编解码与开发集调优。}
+在开发世界 $60{,}000$--$60{,}255$（$n=256$）上测得 \texttt{E0} 主动发送率 $r_{\text{dev}} = 0.1290$（$m_{\text{exp}} = 16.5117$）。\texttt{P} 从 $7$ 组候选码本中选出 $(-0.30, 0.0)$；\texttt{C} 从 $6$ 组候选中选出 $(-0.30, 0.0)$；\texttt{T} 从 $\{-0.30, -0.25, -0.20, -0.15\}$ 中选出 $-0.15$。发送时槽内，\texttt{P}/\texttt{C}/\texttt{S\_ev} 选择使 $|K_t - \mathrm{clip}(\hat{K}_t + \delta_b, 0, 1)|$ 最小的 $b \in \{0, 1\}$。
+
+\paragraph{4. 统计推断、反例设置与复现命令。}
+每个确认世界（$70{,}000$--$71{,}023$，$n=1{,}024$）内先对 $2$ 条配对轨迹取均值，再跨世界等权计算双侧 $95\%$ 置信区间及单侧 $95\%$ 非劣下界（$\bar{d} - 1.64485\,\text{SE} > -0.001$）。反例 A（$80{,}000$--$80{,}255$）在 $t \bmod 8 = 0$ 以概率 $0.80$ 触发冲击（贝尔曼等效平均概率 $0.10$）；反例 B（$81{,}000$--$81{,}255$）冲击概率 $0.04$，$90\%$ 为 $-0.40$、$10\%$ 为 $+0.20$。复现命令：\texttt{python run\_b2\_d4\_v04.py}（输出 \texttt{b2\_d4\_v04\_9proto.json}）与 \texttt{python export\_v04\_csv.py}（输出 \texttt{b2\_d4\_v04\_per\_world.csv}）。
+
+\begin{thebibliography}{9}
+\bibitem{marschak1972team}
+J.~Marschak and R.~Radner.
+\emph{Economic Theory of Teams}.
+Yale University Press, New Haven, CT, 1972.
+
+\bibitem{blumrosen2007auctions}
+L.~Blumrosen, N.~Nisan, and I.~Segal.
+Auctions with severely bounded communication.
+\emph{Journal of Artificial Intelligence Research}, 28:233--266, 2007.
+
+\bibitem{kushilevitz1997cc}
+E.~Kushilevitz and N.~Nisan.
+\emph{Communication Complexity}.
+Cambridge University Press, Cambridge, UK, 1997.
+
+\bibitem{goren2020dispatching}
+G.~Goren, S.~Vargaftik, and Y.~Moses.
+Distributed dispatching in the parallel server model.
+In \emph{34th International Symposium on Distributed Computing (DISC 2020)}, LIPIcs, Vol.~179, pp.~14:1--14:18, 2020. (arXiv:2008.00793).
+
+\bibitem{kabir2026inframind}
+A.~Kabir, M.~Zheng, and Q.~Lou.
+INFRAMIND: Infrastructure-aware multi-agent orchestration.
+\emph{arXiv preprint arXiv:2606.11440}, 2026.
+
+\bibitem{heemels2012etc}
+W.~P. M.~H. Heemels, K.~H. Johansson, and P.~Tabuada.
+An introduction to event-triggered and self-triggered control.
+In \emph{Proceedings of the 51st IEEE Conference on Decision and Control (CDC)}, pp.~3270--3285, 2012.
+
+\bibitem{megumi_repo}
+W.~Sun.
+MEGUMI: Multi-agent organizational modeling framework (open-source repository).
+\url{https://github.com/qy-777/megumi}, 2026.
+
+\bibitem{megumi_zenodo}
+W.~Sun.
+MEGUMI: Modeling Encounters as Games Under Multilayer Interference (Version v6).
+\emph{Zenodo}, \url{https://doi.org/10.5281/zenodo.25444116}, 2026.
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,279 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{enumitem}
+\hypersetup{colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+\newtheorem{example}{Example}
+
+\title{\textbf{When Is Branching Worthwhile?}\\
+\large Diagnostic Information, Linear Workflows, and Conditional Policies in Agent Systems}
+\author{Wu Sun\\
+\small MEGUMI Research Project (Release Candidate v0.4.1)}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+When an automated SQL reporting query fails, an engineering team must choose among three recovery actions---re-reading documentation, asking the user, or inspecting the live database schema---and among three architectures: a fixed linear script, a pre-compiled conditional decision tree, or a runtime autonomous planner. This paper answers three concrete operational questions in a finite-horizon, single-fault decision model: (1) \emph{what failure feedback actually justifies branching?}, (2) \emph{why can two diagnostic tools with identical accuracy ($66.7\%$) and identical mutual information ($0.918$ bits) yield opposite decision values ($+0.333$ versus $0.000$)?}, and (3) \emph{why is the most valuable diagnostic tool to own not always the first tool to call?} We prove a Fixed Linear Workflow Equivalence Theorem: without a separate diagnostic action and whenever non-terminal failures carry no signal that can separate optimal continuation actions, exact dynamic programming equals the best pre-compiled linear sequence among 16 legal subsequences. Placing local information value, immediate-over-deferred advantage, and global tool value on the same SQL decision node, we show that in 4,096 simulated parameter worlds a paid diagnostic probe raises mean net welfare from $0.513275$ to $0.532105$ ($+0.018830$), with strictly positive option value in $54.88\%$ of worlds ($35.79\%$ diagnose first, $19.09\%$ diagnose only after an initial failure) and a realized probe trigger rate of $40.28\%$. In any known finite model with unbounded tree capacity, the optimal adaptive policy compiles into a static conditional tree with identical expected payoff; runtime autonomy is not proven superior to conditional trees within this boundary.
+\end{abstract}
+
+\section{Introduction: One SQL Failure, Three Architectural Questions}
+\label{sec:intro}
+
+A data analyst asks an automated SQL reporting assistant for last quarter's total revenue. The generated query fails in the warehouse. Exactly one of three root causes is responsible: the internal data dictionary is incomplete (Documentation, $D$), the analyst did not specify gross bookings versus net settled cash (User Intent, $U$), or a production column was renamed without updating the docs (Environment, $E$).
+
+The assistant can take three direct recovery actions---re-read documentation ($D$), ask the user ($U$), or inspect the live schema ($E$)---each incurring time, token, or attention cost. Compare two database harnesses operating under the same prompt, model, and budget:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Harness A} returns: \texttt{Error 500: Query execution failed.}
+    \item \textbf{Harness B} returns: \texttt{Error: Column `paid\_at' exists in the metric glossary, but not in table `orders\_prod'.}
+\end{itemize}
+
+Under Harness B, re-reading documentation is clearly wasteful; branching on the error message to inspect the schema or ask the user is natural. Under Harness A, failure tells you only that the first attempt did not succeed. Even under Harness B, an engineer can reasonably ask: \emph{why deploy a runtime autonomous agent when a pre-compiled \texttt{if/else} decision tree can branch on parsed error tags?}
+
+This paper organizes the workflow-versus-agent debate around three concrete questions that an engineer or decision theorist can verify by hand:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{When does failure feedback justify changing the next action?} We prove that without a separate diagnostic action, if non-terminal failures carry no signal that distinguishes optimal continuations (including uniform independent noise), exact dynamic programming achieves zero gain over the best of 16 fixed linear subsequences.
+    \item \textbf{Why do accuracy and mutual information select the wrong diagnostician?} We construct a hand-calculable counterexample where two diagnostic channels have identical accuracy ($2/3$) and identical mutual information ($0.9183$ bits), yet one delivers $+0.333$ gross decision gain while the other delivers $0.000$ (losing $-0.150$ if forced to pay its fee).
+    \item \textbf{When a diagnostic tool is worth owning, why still try a direct fix first?} Placing local information value, immediate-over-deferred advantage, and global tool value on the same decision node, we show that the most valuable tool to own is not always the first tool to call: in $19.09\%$ of 4,096 worlds, trying a cheap direct action first while retaining the option to diagnose after failure strictly beats diagnosing at the root.
+\end{enumerate}
+
+The SQL scenario is an explanatory mechanism model: single latent root cause, at most one attempt per direct action, and verifiable success. It is not an empirical benchmark of production SQL systems.
+
+\section{Related Work and MEGUMI Correspondence}
+\label{sec:related}
+
+Three research traditions already establish parts of this problem; we state what each solves and isolate what changes in our comparison.
+
+\paragraph{Information Value and Comparison of Experiments.}
+Blackwell~\cite{blackwell1953equivalent} characterized when one statistical experiment dominates another across all decision problems, and Howard~\cite{howard1966information} formalized the monetary value of information. Our paper builds directly on this classical foundation: the weak monotonicity of optimal welfare in signal quality is a direct consequence of Blackwell's theorem. Our contribution is an operational translation for agent systems---showing concretely when two channels with identical accuracy and mutual information separate sharply under task-specific action mappings and asymmetric costs.
+
+\paragraph{Sequential Decision-Theoretic Troubleshooting.}
+Heckerman, Breese, and Rommelse~\cite{heckerman1995troubleshooting} formulated optimal repair sequencing under a single latent fault, known action costs, and optional paid observations. We adopt their single-fault, cost-sensitive structure and extend the comparison from finding one optimal repair plan to separating three software architectures (linear scripts, pre-compiled conditional trees, and runtime planners) and quantifying deferred-diagnosis option value.
+
+\paragraph{Conditional Planning and LLM Agent Workflows.}
+In finite-horizon POMDPs~\cite{smallwood1973optimal,kaelbling1998planning}, deterministic optimal policies are equivalent to finite conditional policy trees. Recent 2026 empirical studies examine specific recovery mechanisms in LLM agents: Duan et al.~\cite{duan2026reinbench} (\textsc{ReInBench}) study self-recovery and intervention timing across 1,259 traces; Xiao et al.~\cite{xiao2026cir} (\textsc{CIR}) evaluate recovery causally via counterfactual state-forking; and Suri et al.~\cite{suri2026sage} (\textsc{SAGE-Agent}) use structured uncertainty and EVPI to price clarification questions. Our model unifies documentation lookup, user clarification, and environment inspection under one latent-source decision node before a runtime harness is built.
+
+\subsection{Connection to the MEGUMI Framework}
+\label{sec:megumi}
+
+This study is part of the MEGUMI research program~\cite{megumi_repo,megumi_zenodo}, which models multi-agent organizations through six structural primitives: resource-consuming actions, private information, noisy encoding and decoding, action information externalities, intertemporal opportunity costs, and organizational structure. Table~\ref{tab:megumi_v4} maps each primitive to its exact instantiation in Paper 3. Removing the encoding/decoding noise primitive collapses the problem to noiseless troubleshooting; removing intertemporal opportunity costs collapses dynamic probe timing ($Q_{\mathrm{now}}$ vs.\ $Q_{\mathrm{defer}}$) to static EVPI. To keep provenance explicit, all exact DP solvers, 4,096-world sweeps, and counterexample verifications in this paper are executed in standalone Python research scripts rather than through the general open-source MEGUMI SDK~\cite{megumi_repo}.
+
+\begin{table}[t]
+\centering
+\caption{Mapping between MEGUMI organizational primitives~\cite{megumi_zenodo} and Paper 3 v0.4.1.}
+\label{tab:megumi_v4}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{ll}
+\toprule
+MEGUMI Primitive & Instantiation in Paper 3 \\
+\midrule
+Resource consumption & Direct action costs $c_D, c_U, c_E > 0$ and diagnostic probe fee $c_{\mathrm{diag}} > 0$ \\
+Private information & Unobserved single latent root cause $Z \in \{D, U, E\}$ \\
+Encoding \& decoding noise & Failure-feedback channel $q_{\mathrm{fail}}$ and diagnostic matrix $M_{\mathrm{diag}}$ \\
+Action information externality & Failed direct actions update posterior belief $b = P(Z \mid H_t)$ \\
+Intertemporal opportunity cost & Deferral option value ($Q_{\mathrm{defer}}$ vs.\ $Q_{\mathrm{now}}$) of trying cheap actions first \\
+Organizational structure & Linear workflow vs.\ pre-compiled conditional tree vs.\ runtime planner \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section{Model: Timeline, Decision Node, and Three Layers of Value}
+\label{sec:model}
+
+\paragraph{Timeline and Observable Failure Record.}
+At $t=0$, nature draws one latent root cause $Z \in \{D, U, E\}$ from prior $\pi = (\pi_D, \pi_U, \pi_E) \in \Delta_3$. The agent observes its current history $h_t$, posterior belief $b = P(Z \mid h_t)$, remaining unused direct actions $R_t \subseteq \{D, U, E\}$, and whether the single-use diagnostic probe is still available ($d_t \in \{0, 1\}$). At each step the agent chooses to: (i) \textbf{stop} for payoff $0$; (ii) \textbf{execute a direct action} $a \in R_t$ at cost $c_a > 0$, succeeding with probability $p_S \in (0, 1]$ if $Z = a$ (reward $1$, episode ends) and otherwise failing, emitting a failure signal $Y_t \in \{D, U, E\}$ and removing $a$ from $R_t$; or (iii) \textbf{run the diagnostic probe} $\mathrm{Diag}$ (if $d_t = 1$) at cost $c_{\mathrm{diag}} > 0$, which cannot solve the task directly, sets $d_t \to 0$, leaves $R_t$ unchanged, and emits $S \in \{D, U, E\}$ via row-stochastic matrix $M_{\mathrm{diag}}(z, s) = P(S = s \mid Z = z)$.
+
+Given $Z = z$ and a failed direct action $a$, the failure signal $Y_t$ is conditionally independent of past observations. In the main sweep, $P(Y_t = z \mid Z = z, a, \mathrm{fail}) = q_{\mathrm{fail}}$ and $P(Y_t = y \mid Z = z, a, \mathrm{fail}) = (1 - q_{\mathrm{fail}})/2$ for $y \neq z$. Posterior updates follow Bayes' rule:
+\begin{equation}
+    b^{f,y}(z) = \frac{b(z)\bigl(1 - p_S\,\mathbf{1}[z=a]\bigr)\,P(Y=y \mid Z=z, a, \mathrm{fail})}{\sum_{z'} b(z')\bigl(1 - p_S\,\mathbf{1}[z'=a]\bigr)\,P(Y=y \mid Z=z', a, \mathrm{fail})}.
+\end{equation}
+Joint faults (multiple simultaneous root causes) and false-positive successes (silent wrong SQL answers) lie outside this model.
+
+\subsection{Three Values on the Same Decision Node}
+\label{sec:three_values}
+
+Figure~\ref{fig:tree_v4} places all three competing paths on the exact same SQL failure node (history $h$, belief $b$, remaining actions $R$, probe available $d=1$): Path 1 never uses diagnosis ($V_0$), Path 2 tries a direct action first while \emph{retaining} the option to diagnose after failure ($Q_{\mathrm{defer}}$), and Path 3 buys diagnosis immediately ($Q_{\mathrm{now}}$).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/v04_fig1_decision_tree_EN.pdf}
+\caption{\textbf{Three values on the same SQL failure node.} Path 1 ($V_0$) never uses diagnosis. Path 2 ($Q_{\mathrm{defer}}$) tries a cheap direct action first while retaining $d=1$ if it fails. Path 3 ($Q_{\mathrm{now}}$) pays $c_{\mathrm{diag}}$ immediately and branches on $S$. Source: Section~\ref{sec:three_values} Bellman recursion.}
+\label{fig:tree_v4}
+\end{figure}
+
+At the same history $h$, we distinguish three quantities that are frequently conflated:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Local Information Value ($G$):} Holding the continuation convention fixed (both sides allow the continuation after the current action to use the same available information), compare choosing the best immediate action \emph{after} seeing signal $S$ versus committing to one common action \emph{before} seeing $S$:
+    \begin{equation}
+        G(b) = \sum_{s} P(S=s \mid b)\,\max_{a \in \mathcal{A}} Q(a, s) \;-\; \max_{a \in \mathcal{A}} \sum_{s} P(S=s \mid b)\, Q(a, s) \ge 0.
+    \end{equation}
+    Comparing $G(b) > c_{\mathrm{diag}}$ applies \emph{only} to this local one-shot comparison.
+    \item \textbf{Dynamic Value Functions ($V_0, Q_{\mathrm{now}}, Q_{\mathrm{defer}}, V_1$):} Let $V_0(b, R)$ be the optimal value when the probe is permanently unavailable ($d=0$), with $V_0(b, \emptyset) = V_1(b, \emptyset) = 0$. At $d=1$:
+    \begin{align}
+        Q_{\mathrm{now}}(b, R) &= -c_{\mathrm{diag}} + \sum_{s} P(S=s \mid b)\, V_0(b^s, R), \\
+        Q_{\mathrm{defer}}(b, R) &= \max\Bigl\{0,\; \max_{a \in R}\Bigl[-c_a + b(a)p_S + \sum_{y} P(\mathrm{fail}, y \mid b, a)\, V_1\bigl(b^{f,y}, R \setminus \{a\}\bigr)\Bigr]\Bigr\}, \\
+        V_1(b, R) &= \max\bigl\{Q_{\mathrm{now}}(b, R),\; Q_{\mathrm{defer}}(b, R)\bigr\}.
+    \end{align}
+    \item \textbf{Three Distinct Gaps:}
+    \begin{itemize}[leftmargin=1.2em]
+        \item \emph{Global tool availability value}: $V_1 - V_0 \ge 0$ (non-negative whenever free stopping/deferral is allowed).
+        \item \emph{Immediate-over-deferred advantage}: $Q_{\mathrm{now}} - Q_{\mathrm{defer}}$ (positive iff diagnosing now strictly beats deferring).
+        \item \emph{Forced immediate purchase vs.\ never buying}: $Q_{\mathrm{now}} - V_0$ (can be negative even when $V_1 - V_0 > 0$).
+    \end{itemize}
+\end{enumerate}
+
+\section{Core Contribution 1: Same Accuracy, Same Mutual Information, Opposite Decision Value}
+\label{sec:counterexample}
+
+Can an engineering team rank diagnostic tools by classification accuracy or mutual information $I(Z; S)$? No. Consider a uniform prior $\pi = (1/3, 1/3, 1/3)$ over three SQL root causes $Z \in \{D, U, E\}$ and two row-stochastic confusion matrices (rows = true root cause, columns = emitted signal):
+\begin{equation}
+    M_A = \begin{pmatrix} 1 & 0 & 0 \\ 0 & 0.5 & 0.5 \\ 0 & 0.5 & 0.5 \end{pmatrix},
+    \qquad
+    M_B = \begin{pmatrix} 0.5 & 0.5 & 0 \\ 0.5 & 0.5 & 0 \\ 0 & 0 & 1 \end{pmatrix}.
+\end{equation}
+Under $\pi = (1/3, 1/3, 1/3)$, both $M_A$ and $M_B$ have exact classification accuracy $\frac{1}{3}(1 + 0.5 + 0.5) = 2/3 \approx 66.67\%$ and exact mutual information $I(Z; S) = \log_2 3 - \frac{2}{3} \approx 0.9183$ bits (since $M_B$ is a row-and-column permutation of $M_A$).
+
+\paragraph{Part 1: Two-Action Decision Mapping (Hand-Calculable).}
+Suppose two SQL faults share a remediation: Action $\alpha$ (regenerate query from local docs) fixes $Z=D$, while Action $\beta$ (escalate to a combined user-and-schema check) fixes both $Z=U$ and $Z=E$, with reward $1$ if matched and $0$ otherwise. Without a signal, choosing $\beta$ yields $2/3 \approx 0.6667$.
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Diagnostician $M_A$:} $S=1 \implies Z=D$ with probability $1$ (choose $\alpha$, payoff $1$); $S \in \{2,3\} \implies Z \in \{U,E\}$ with probability $1$ (choose $\beta$, payoff $1$). Gross value is $1.0000$, local gain $G_A = 1 - 2/3 = 1/3 \approx 0.3333$. At probe fee $c = 0.15$, forced purchase yields net gain $+0.1833$ ($0.8500$ vs.\ $0.6667$).
+    \item \textbf{Diagnostician $M_B$:} $S \in \{1,2\}$ yields posterior $(0.5, 0.5, 0)$ over $(D, U, E)$, so $\alpha$ and $\beta$ both pay $0.5$; $S=3 \implies Z=E$ ($\beta$ pays $1.0$). Gross value is $\frac{1}{3}(0.5) + \frac{1}{3}(0.5) + \frac{1}{3}(1.0) = 2/3$, so $G_B = 0.0000$. At $c = 0.15$, forced purchase yields net gain $-0.1500$ ($0.5167$ vs.\ $0.6667$); if free to decline, net gain is $0.0000$.
+    \item \textbf{Swapped mapping ($Z=E \mapsto \alpha$; $Z \in \{D,U\} \mapsto \beta$):} Exact reversal---$G_A = 0.0000$ and $G_B = +1/3$.
+\end{itemize}
+
+\paragraph{Part 2: Three-Action Sequential DP Table and the Symmetry Boundary.}
+Now return to the full three-action sequential model ($p_S = 0.95$, $c_D = 0.10$, $c_U = c_E = 0.35$, $c_{\mathrm{diag}} = 0.06$, uniform prior, binary failure $q_{\mathrm{fail}} = 1/3$, distinct from the two-action fee $0.15$ above). Table~\ref{tab:three_action_ab} reports all three values on the root node.
+
+\begin{table}[t]
+\centering
+\caption{Exact three-action DP values at the root node for $M_A$ vs.\ $M_B$ ($p_S=0.95$, $c_D=0.10$, $c_U=c_E=0.35$, $c_{\mathrm{diag}}=0.06$, uniform prior).}
+\label{tab:three_action_ab}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Diagnostician & $V_0$ & $Q_{\mathrm{defer}}$ & $Q_{\mathrm{now}}$ & Available Gain ($V_1 - V_0$) & Immediate vs.\ Defer ($Q_{\mathrm{now}} - Q_{\mathrm{defer}}$) \\
+\midrule
+$M_A$ & $0.482500$ & $0.482500$ & $0.500833$ & $0.018333$ & $0.018333$ \\
+$M_B$ & $0.482500$ & $0.569833$ & $0.584167$ & $0.101667$ & $0.014333$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Look closely at Table~\ref{tab:three_action_ab}: $M_B$'s global available gain ($0.101667$) is \textbf{5.55$\times$ larger} than $M_A$'s ($0.018333$), yet $M_A$'s immediate-over-deferred advantage ($0.018333$) is \emph{larger} than $M_B$'s ($0.014333$). Why? Because $M_B$ cleanly isolates expensive $E$, so even if you defer diagnosis and try cheap $D$ first, $M_B$ retains most of its value ($Q_{\mathrm{defer}} = 0.569833$). \textbf{In both rows, however, the optimal root action is still to diagnose immediately} ($Q_{\mathrm{now}} > Q_{\mathrm{defer}}$); an advantage-ranking reversal is not an optimal-action reversal.
+
+\paragraph{Boundary of Cost Asymmetry.}
+Asymmetric action costs alone do \emph{not} guarantee a gap between $M_A$ and $M_B$. If $c_D = c_E = 0.10$ and $c_U = 0.35$ (still asymmetric!), swapping $D \leftrightarrow E$ maps $M_A \leftrightarrow M_B$ while leaving costs and prior invariant; exact DP confirms both $M_A$ and $M_B$ yield identical $V_0 = 0.653333$, $Q_{\mathrm{defer}} = 0.653333$, $Q_{\mathrm{now}} = 0.667500$ (available gain $0.014167$). A gap arises only when the confusion pattern breaks symmetry relative to the cost vector.
+
+\paragraph{Worked Deferred-Diagnosis Example (Where $Q_{\mathrm{defer}} > Q_{\mathrm{now}}$).}
+To see an exact case where the optimal root action truly flips to deferring, set $c_D = 0.05$, $c_U = c_E = 0.35$, $c_{\mathrm{diag}} = 0.08$, $p_S = 0.95$, uniform prior, and a symmetric probe $q_{\mathrm{diag}} = 0.85$. Then $V_0 = 0.532500$, $Q_{\mathrm{now}} = 0.548687$, and $Q_{\mathrm{defer}} = 0.563729 = V_1$ ($Q_{\mathrm{now}} - Q_{\mathrm{defer}} = -0.015042$). Trying cheap $D$ first succeeds with probability $0.95/3 \approx 31.67\%$, saving the $0.08$ probe fee; only if $D$ fails does the posterior on $(U, E)$ jump to $(0.4878, 0.4878)$, triggering the probe to avoid a $0.35$ mistake.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/v03_fig2_same_acc_mi_EN.pdf}
+\caption{\textbf{Same accuracy ($66.7\%$) and same mutual information ($0.918$ bits), opposite decision value.} (a) Identical accuracy and MI. (b) Two-action mapping: $M_A$ gains $+0.333$ gross ($+0.183$ net at $c=0.15$) while $M_B$ gains $0.000$ ($-0.150$ if forced). (c) Three-action DP: $M_B$ yields $5.55\times$ larger lift under $c_D=0.10, c_U=c_E=0.35$, while symmetric costs eliminate the gap. Source: `v03\_experiment\_results.json` and `v04\_verification.json`.}
+\label{fig:same_acc_v4}
+\end{figure}
+
+\section{Core Contribution 2: Equivalence Theorem, Conditional Trees, and Blackwell Monotonicity}
+\label{sec:theory}
+
+\paragraph{Fixed Linear Workflow Equivalence.}
+Counting non-repeating subsequences of $\{D, U, E\}$ by length gives $1 + 3 + 6 + 6 = 16$ legal linear workflows $\mathcal{S}_{16}$ (including length-$0$ immediate stop).
+
+\begin{theorem}[Fixed Linear Workflow Equivalence]
+\label{thm:equiv_v4}
+Suppose there is no separate diagnostic action ($d_0 = 0$), success terminates the episode immediately, costs and budgets are known, and non-terminal failures emit only uninformative noise $Y_t$ independent of $Z$ and of action outcomes (e.g., $q_{\mathrm{fail}} = 1/3$, so all failure realizations share a common optimal continuation). Then
+\begin{equation}
+    V_{\mathrm{DP,noDiag}}(\pi) = \max_{\sigma \in \mathcal{S}_{16}} V_{\mathrm{linear}}(\pi, \sigma).
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Every $\sigma \in \mathcal{S}_{16}$ is a valid policy ignoring $Y_t$, giving $V_{\mathrm{DP,noDiag}}(\pi) \ge \max_{\sigma \in \mathcal{S}_{16}} V_{\mathrm{linear}}(\pi, \sigma)$. Conversely, fix any realization $\omega = (Y_1, Y_2, Y_3)$ of the independent noise tape. Under any deterministic policy $\mu$, because success terminates immediately, the all-failure path induces a unique continuation sequence $\sigma(\mu, \omega) \in \mathcal{S}_{16}$. Averaging over $\omega$ writes $V(\pi, \mu) = \sum_\omega P(\omega) V_{\mathrm{linear}}(\pi, \sigma(\mu, \omega)) \le \max_{\sigma \in \mathcal{S}_{16}} V_{\mathrm{linear}}(\pi, \sigma)$. Existence of an optimal deterministic policy in finite-horizon MDPs completes the proof.
+\end{proof}
+
+Failure \emph{does} update the posterior belief $b$, yet because each step has only one non-terminal continuation branch (up to independent noise), the optimal next action is predetermined.
+
+\paragraph{Same-Case Execution Traces: Linear vs.\ Conditional Tree vs.\ Runtime Planner.}
+On the SQL failure with informative tags ($Y \in \{D, U, E\}$):
+\begin{itemize}[leftmargin=1.5em]
+    \item \emph{Linear sequence}: executes $D \to E \to U$ regardless of error text.
+    \item \emph{Pre-compiled conditional tree}: executes $D$; if $D$ fails with tag \texttt{SCHEMA\_DRIFT} ($Y=E$), branches to $E$; if \texttt{AMBIGUOUS\_METRIC} ($Y=U$), branches to $U$.
+    \item \emph{Runtime planner}: observes $Y$, computes $b^{f,y}$ online, solves Bellman, and picks the exact same action as the pre-compiled tree ($V_{\mathrm{tree}} = V_{\mathrm{DP}}$). Thus this finite model does \emph{not} prove that a runtime autonomous agent outperforms a conditional tree.
+\end{itemize}
+
+\paragraph{Blackwell Garbling Proof for 3-Class Symmetric Channels.}
+Fix the action set and costs, and consider two 3-class symmetric failure channels with accuracies $1/3 \le q_1 \le q_2$. If $q_1 = q_2$, the channels are identical. If $q_2 > 1/3$, define $\lambda = (q_1 - 1/3)/(q_2 - 1/3) \in [0, 1]$. Passing the output of the $q_2$ channel through a garbling kernel that keeps the label with probability $\lambda$ and resamples a uniform label from $\{D, U, E\}$ with probability $1 - \lambda$ produces diagonal probability $\lambda q_2 + (1 - \lambda)\frac{1}{3} = q_1$ and off-diagonal probability $\frac{1 - q_1}{2}$. By Blackwell's theorem~\cite{blackwell1953equivalent}, optimal expected welfare is weakly increasing in $q_{\mathrm{fail}}$.
+
+\section{Empirical Sweep: 4,096 Worlds and Statistical Provenance}
+\label{sec:results}
+
+Across $N = 4{,}096$ parameter worlds ($w = 20000\dots 24095$; $\pi \sim \mathrm{Dirichlet}(1,1,1)$, $c_D \in [0.10, 0.35]$, $c_U, c_E \in [0.12, 0.40]$, $c_{\mathrm{diag}} \in [0.02, 0.14]$, $p_S \in [0.85, 0.97]$, $q_{\mathrm{diag}} \in [0.65, 0.95]$), all values are exact DP expectations (\nolinkurl{p0_exact_proofs_and_counterexamples.py}).
+
+\paragraph{Equivalence Verification.}
+Under binary failure ($q_{\mathrm{fail}} = 1/3$) and $d_0 = 0$, both the best 16-sequence linear workflow and exact DP achieve mean net welfare $0.513275$, with maximum per-world error $2.22 \times 10^{-16}$ (verified against `< 1e-12`).
+
+\paragraph{Failure Feedback Richness ($N = 1{,}024$ Subset, $d_0 = 0$).}
+Table~\ref{tab:fb_v4} reports exact DP gains over the best 16-sequence linear workflow across four discrete accuracy levels using the exact production threshold $g > 10^{-6}$ (line 277 of \nolinkurl{p0_exact_proofs_and_counterexamples.py}). Four discrete points do not identify a phase transition; notably, at $q_{\mathrm{fail}} = 0.55$, $89.84\%$ of worlds show a positive gain, yet the mean gain is only $+0.006855$ ($1.3\%$ of baseline).
+
+\begin{table}[t]
+\centering
+\caption{Exact DP gain over the best 16-sequence linear workflow ($N = 1{,}024$ worlds, no separate probe, production strict-win threshold $g > 10^{-6}$).}
+\label{tab:fb_v4}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+Failure Signal Regime & Accuracy $q_{\mathrm{fail}}$ & Mean Net Welfare Gain & Worlds with $g > 10^{-6}$ \\
+\midrule
+Binary failure only & $1/3$ ($33.3\%$) & $0.000000$ & $0.00\%$ ($0/1024$) \\
+Weak diagnostic signal & $0.55$ ($55.0\%$) & $+0.006855$ & $89.84\%$ ($920/1024$) \\
+Moderate diagnostic signal & $0.75$ ($75.0\%$) & $+0.024332$ & $99.80\%$ ($1022/1024$) \\
+High-quality diagnostic signal & $0.95$ ($95.0\%$) & $+0.052343$ & $100.00\%$ ($1024/1024$) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{Diagnostic Probe Timing and Realized Trigger Rate ($N = 4{,}096$ Worlds).}
+Adding the paid probe under binary failure raises mean net welfare from $0.513275$ to $0.532105$ ($+0.018830$, 95\% CI $[+0.017894, +0.019766]$; positive-option-value threshold $V_1 > V_0 + 10^{-9}$, line 258). Across the 4,096 worlds (Figure~\ref{fig:timing_v4}): $45.12\%$ never diagnose, $35.79\%$ diagnose first at the root, and $19.09\%$ defer diagnosis until after an initial failure. Thus $54.88\%$ of worlds have strictly positive option value, yet the realized probe trigger probability is only $40.28\%$ ($= 35.79\% + 4.49\%$), because in deferred-diagnosis worlds the first cheap attempt often succeeds and terminates the episode without ever calling the probe.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/v03_fig3_timing_paths_EN.pdf}
+\caption{\textbf{Diagnostic timing across 4,096 worlds vs.\ realized probe trigger rate.} (a) World-level policy classification ($45.12\%$ never, $35.79\%$ root, $19.09\%$ after failure). (b) Path decomposition showing why $54.88\%$ world option value differs from $40.28\%$ realized trigger probability. Source: `p0\_exact\_proofs.json` ($N=4{,}096$).}
+\label{fig:timing_v4}
+\end{figure}
+
+\section{Engineering Audit Checklist and Limitations}
+\label{sec:discussion}
+
+Before upgrading a linear script to a branching workflow or runtime agent, teams can audit their execution logs using four concrete checks:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Check failure-signal separability:} Estimate $P(Y \mid Z)$ from historical incident logs. If failures are opaque exit codes or uniform noise \emph{and no separate diagnostic probe is available}, Theorem~\ref{thm:equiv_v4} guarantees a linear sequence is optimal.
+    \item \textbf{Align error taxonomy with action costs:} Estimate direct action costs $(c_D, c_U, c_E)$ and check whether the error parser separates the \emph{expensive} root causes (Section~\ref{sec:counterexample}), rather than optimizing aggregate classification accuracy.
+    \item \textbf{Test deferral before root probing:} Compare $Q_{\mathrm{now}}$ against $Q_{\mathrm{defer}}$ whenever one recovery action is much cheaper than the others; owning a probe does not imply calling it first.
+    \item \textbf{Compile when finite and stable:} When error categories and priors are stable, compile the policy into a static conditional tree. Evaluate runtime planning empirically only when joint faults, silent false-positive successes, or rapidly expanding tool sets break the single-fault finite boundary.
+\end{enumerate}
+
+\appendix
+
+\section{Auxiliary Study: Sequential Version Selection}
+\label{app:version}
+In an independent 5-round stochastic Monte Carlo simulation ($N=4{,}096$ worlds, four candidates per round, separated selection and evaluation sets with identical-task replay), the no-iteration control exhibits $0.000\%$ paired reversals. Optimizing first-pass accuracy captures $81.64\%$ of the net-welfare selector's gain ($0.9505$ vs.\ $0.9530$, baseline $0.9394$) while inducing $23.17\%$ single-step reversals ($0.017\%$ for final-accuracy, $0.009\%$ for net-welfare), whereas consecutive two-step reversals occur in only $0.087\%$ of trajectories.
+
+\bibliographystyle{plain}
+\bibliography{paper3_v04}
+
+\end{document}

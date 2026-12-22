@@ -1,0 +1,226 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[UTF8]{ctex}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\hypersetup{colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black}
+
+\newtheorem{theorem}{定理}
+\newtheorem{proposition}{命题}
+\newtheorem{remark}{注记}
+\newtheorem{example}{算例}
+
+\title{\textbf{什么时候值得让工作流分支？}\\
+\large 诊断信息、线性脚本与条件决策树的边界分析}
+\author{孙武（Wu Sun）\\
+\small MEGUMI 研究项目（正式发布候选稿 v0.4.1）}
+\date{2026 年 12 月}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+当自动化 SQL 报表查询失败时，工程团队必须在重读文档、询问用户、检查线上表结构三类恢复行动间做抉择，也在固定线性脚本、预编译条件树与运行时自主规划三种架构间做权衡。本文在有限期单一根因决策模型中回答三个具体问题：（1）\textbf{失败后收到怎样的反馈，才值得改变下一步行动？}（2）\textbf{两个准确率同为 $66.7\%$、互信息同为 $0.918\,\text{bit}$ 的诊断器，为什么一个能带来 $+0.333$ 毛收益，另一个却连调用费都赚不回来（毛收益 $0.000$）？}（3）\textbf{当诊断工具值得接入时，为什么仍可能优先尝试直接解决问题？}我们证明了固定线性序列等价定理：无附加诊断行动且非终止失败无法区分后续最优选择时，精确动态规划与 16 条合法固定线性子序列中的最优者完全等价。将局部信息价值、立即相对延后优势与工具可用全局价值置于同一 SQL 故障节点上，我们在 4,096 个参数世界中测得：引入付费诊断探针将平均净收益从 $0.513275$ 提升至 $0.532105$（$+0.018830$），$54.88\%$ 的世界获得严格正期权价值（$35.79\%$ 根节点先诊断，$19.09\%$ 仅首次失败后诊断），实际路径调用率为 $40.28\%$。在已知有限模型且不限树容量时，最优自适应策略可预编译为静态条件树并取得相同收益，本文并未证明运行时 Agent 优于条件树。
+\end{abstract}
+
+\section{引言：一次 SQL 故障引出的三个具体问题}
+\label{sec:intro}
+
+数据分析师向自动化 SQL 报表助手请求“上季度总营收”，生成的查询在数据仓库中执行失败。潜在根因恰好是三者之一：内部数据字典有遗漏（文档，$D$）、业务口径未说明毛额还是净额（用户意图，$U$），或生产库字段已重命名而文档未同步（运行环境，$E$）。
+
+助手可在重读文档（$D$）、询问用户（$U$）、检查线上表结构（$E$）三者中择一执行。在完全相同的请求、模型与预算下，比较两种报错返回：
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{工具封装 A} 返回：\texttt{Error 500: Query execution failed.}
+    \item \textbf{工具封装 B} 返回：\texttt{Error: Column `paid\_at' exists in the metric glossary, but not in table `orders\_prod'.}
+\end{itemize}
+
+面对封装 B，跳过文档直接查环境或问用户顺理成章；面对封装 A，失败只说明刚才那一步没成。即便在封装 B 下，工程师也会追问：\emph{既然报错可解析为有限标签，为什么不直接写一棵预编译 \texttt{if/else} 条件树？}
+
+本文围绕三个可独立复算的操作问题展开：
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{失败后收到怎样的反馈，才值得改变下一步行动？}无附加诊断行动时，只要非终止失败不携带能区分后续最优选择的信号（含均匀独立噪声），精确动态规划与 16 条固定线性子序列中的最优者严格等价。
+    \item \textbf{为什么准确率和互信息相同的两个诊断器，一个值得买，另一个连调用费都赚不回来？}我们构造可手算的反例：两通道准确率同为 $2/3$、互信息同为 $0.9183\,\text{bit}$，毛决策增益却是 $+1/3$ 与 $0$。
+    \item \textbf{当工具值得接入时，为什么仍可能优先尝试直接解决？}把三类价值放在同一决策节点上，我们揭示“最值得拥有的工具不一定是第一步就该调用的工具”：在 4,096 个世界中，有 $19.09\%$ 应先试便宜的直接行动，仅在失败后才调用诊断探针。
+\end{enumerate}
+
+本文的 SQL 案例是机制例证（单一根因、每项行动至多一次、成功即可核验），不充当真实生产系统的端到端评测。
+
+\section{相关研究与 MEGUMI 对应关系}
+\label{sec:related}
+
+\paragraph{信息价值与实验比较。}
+Blackwell~\cite{blackwell1953equivalent} 给出了实验比较的充要条件，Howard~\cite{howard1966information} 奠定了信息价值理论。本文直接承接这一经典基础：信号质量提升带来期望收益弱单调不减是 Blackwell 定理的直接推论。本文的增量在于面向 Agent 工作流的决策转译——具体刻画同等准确率与互信息的通道为何在特定动作映射与成本结构下剧烈分化。
+
+\paragraph{序贯决策论排障。}
+Heckerman、Breese 与 Rommelse~\cite{heckerman1995troubleshooting} 在单一潜在故障、已知成本与可选付费观测下建立了序贯排障框架。本文复用该单故障成本敏感结构，将比较对象从单条维修序列拓展为线性脚本、预编译条件树与运行时规划三类架构，并量化延迟诊断的期权价值。
+
+\paragraph{条件规划与 LLM Agent 工作流。}
+有限期 POMDP~\cite{smallwood1973optimal,kaelbling1998planning} 的确定性最优策略等价于有限条件计划树。2026 年三项实证研究分别聚焦 LLM Agent 的局部恢复机制：Duan 等~\cite{duan2026reinbench}（\textsc{ReInBench}）研究自然恢复与干预时机；Xiao 等~\cite{xiao2026cir}（\textsc{CIR}）通过同状态分叉做因果评估；Suri 等~\cite{suri2026sage}（\textsc{SAGE-Agent}）结合结构化不确定性与 EVPI 决定澄清提问。本文将文档、用户与环境三类恢复统一到同一节点，回答部署前的架构选择问题。
+
+\subsection{与 MEGUMI 框架的对应关系}
+\label{sec:megumi_zh}
+
+本研究隶属于 MEGUMI 研究计划~\cite{megumi_repo,megumi_zenodo}，该框架以六项结构原语刻画多主体系统：资源消耗、私有信息、含噪编解码、行动信息外部性、跨期机会成本与组织结构。表~\ref{tab:megumi_v4_zh} 给出了各项原语在本文中的精确对应。若拿掉含噪编解码，问题退化为无噪故障排查；若拿掉跨期机会成本，动态诊断时机（$Q_{\mathrm{now}}$ 与 $Q_{\mathrm{defer}}$）退化为静态 EVPI。需要明确代码归属：本文所有精确动态规划求解、4,096 世界扫描与反例复算均由独立 Python 研究脚本完成，而非直接调用开源仓库~\cite{megumi_repo} 中的通用组织建模 SDK。
+
+\begin{table}[t]
+\centering
+\caption{MEGUMI 框架核心原语~\cite{megumi_zenodo} 与本文 v0.4 的对应关系。}
+\label{tab:megumi_v4_zh}
+\begin{tabular}{ll}
+\toprule
+MEGUMI 原语 & 本文具体实例化 \\
+\midrule
+资源消耗 & 直接行动成本 $c_D, c_U, c_E > 0$ 与诊断探针费用 $c_{\text{诊}} > 0$ \\
+私有信息 & 不可观测的单一潜在根因 $Z \in \{D, U, E\}$ \\
+含噪编解码 & 失败反馈通道 $q_{\mathrm{fail}}$ 与诊断混淆矩阵 $M_{\text{诊}}$ \\
+行动信息外部性 & 直接行动失败更新后验信念 $b = P(Z \mid H_t)$ \\
+跨期机会成本 & 先试便宜动作、保留日后诊断权的暂缓期权（$Q_{\mathrm{defer}}$ vs.\ $Q_{\mathrm{now}}$） \\
+组织结构 & 线性脚本 vs.\ 预编译条件决策树 vs.\ 运行时自主规划 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{模型：时序、同一决策节点与三类价值}
+\label{sec:model}
+
+初始时刻 $t=0$，自然按先验 $\pi \in \Delta_3$ 抽取单一根因 $Z \in \{D, U, E\}$。主体观察到当前历史 $h_t$、后验信念 $b = P(Z \mid h_t)$、剩余直接行动 $R_t \subseteq \{D, U, E\}$ 与一次性探针可用状态 $d_t \in \{0, 1\}$。每步可：（1）停止得 $0$；（2）执行 $a \in R_t$（付 $c_a > 0$），若 $Z=a$ 则以概率 $p_S$ 成功得 $1$ 并结束，否则失败并输出跨步条件独立的失败信号 $Y_t \in \{D, U, E\}$ 且移除 $a$；（3）若 $d_t=1$，调用探针（付 $c_{\text{诊}} > 0$），不直接解决问题，$d_t \to 0$，$R_t$ 不变，按 $M_{\text{诊}}(z, s) = P(S=s \mid Z=z)$ 输出 $S$。共同故障与静默误判成功不在本模型范围内。
+
+\subsection{把三类价值放在同一决策节点上}
+\label{sec:three_values_zh}
+
+图~\ref{fig:tree_v4_zh} 将三条路径画在同一个 SQL 故障根节点上：路径 1 永远不用诊断（$V_0$），路径 2 先尝试直接行动且\textbf{保留}失败后诊断权（$Q_{\mathrm{defer}}$），路径 3 现在立即诊断（$Q_{\mathrm{now}}$）。
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/v04_fig1_decision_tree_ZH.pdf}
+\caption{\textbf{同一 SQL 故障节点上的三类价值。}路径 1（$V_0$）永远不用诊断；路径 2（$Q_{\mathrm{defer}}$）先试便宜动作并在失败后保留 $d=1$ 诊断权；路径 3（$Q_{\mathrm{now}}$）立即付费诊断并按信号 $S$ 分叉。来源：第~\ref{sec:three_values_zh} 节贝尔曼递推。}
+\label{fig:tree_v4_zh}
+\end{figure}
+
+在同一历史 $h$ 下严格区分三组量：
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{局部信息价值 $G$}：保持两侧延续价值信息约定一致，比较看到信号后分别选当前动作与必须先选公共动作的期望值：
+    \begin{equation}
+        G(b) = \sum_{s} P(S=s \mid b)\,\max_{a \in \mathcal{A}} Q(a, s) - \max_{a \in \mathcal{A}} \sum_{s} P(S=s \mid b)\, Q(a, s) \ge 0.
+    \end{equation}
+    $G > c_{\text{诊}}$ 仅针对这一局部比较。
+    \item \textbf{动态价值函数}：$V_0(b, R)$ 为永不可诊断的最优值；$d=1$ 时，$Q_{\mathrm{now}}(b, R) = -c_{\text{诊}} + \sum_s P(S=s \mid b) V_0(b^s, R)$，$Q_{\mathrm{defer}}(b, R) = \max\{0, \max_{a \in R}[-c_a + b(a)p_S + \sum_y P(\text{失败}, y \mid b, a) V_1(b^{f,y}, R \setminus \{a\})]\}$，$V_1(b, R) = \max\{Q_{\mathrm{now}}, Q_{\mathrm{defer}}\}$。
+    \item \textbf{三项差值}：工具可用的全局价值为 $V_1 - V_0 \ge 0$（允许免费放弃时非负）；立即调用相对延后的优势为 $Q_{\mathrm{now}} - Q_{\mathrm{defer}}$；强制现在购买相对永不购买为 $Q_{\mathrm{now}} - V_0$。
+\end{enumerate}
+
+\section{核心贡献一：等准确率、等互信息反例与对称边界}
+\label{sec:counter_zh}
+
+均匀先验 $\pi = (1/3, 1/3, 1/3)$ 下比较两张行随机混淆矩阵（行 = 真实根因 $D, U, E$，列 = 诊断输出 $S$）：
+\begin{equation}
+    M_A = \begin{pmatrix} 1 & 0 & 0 \\ 0 & 0.5 & 0.5 \\ 0 & 0.5 & 0.5 \end{pmatrix},
+    \qquad
+    M_B = \begin{pmatrix} 0.5 & 0.5 & 0 \\ 0.5 & 0.5 & 0 \\ 0 & 0 & 1 \end{pmatrix}.
+\end{equation}
+两者准确率同为 $\frac{1}{3}(1+0.5+0.5) = 2/3$（$66.67\%$），互信息同为 $\log_2 3 - 2/3 \approx 0.9183\,\text{bit}$。
+
+\paragraph{二行动映射手算。}
+设行动甲（重读文档重生成 SQL）修复 $Z=D$，行动乙（联合人工与线上排查）同时修复 $Z=U$ 与 $Z=E$，匹配奖励 1。无信号时选乙得 $2/3 \approx 0.6667$。$M_A$ 可完美区分 $D$ 与 $\{U,E\}$，毛收益 $1.0000$，毛增益 $G_A = 1/3$；费用 $0.15$ 时强制购买净增 $+0.1833$。$M_B$ 在 $S \in \{1,2\}$ 时对 $(D, U)$ 后验为 $(0.5, 0.5)$，甲乙均得 $0.5$，仅 $S=3$ 得 $1.0$，总毛收益仍为 $2/3$，毛增益 $G_B = 0$；强制购买净亏 $-0.1500$（可自由拒绝时为 $0$）。若交换映射（$E \mapsto$ 甲，$D,U \mapsto$ 乙），则完全反转：$G_A = 0, G_B = 1/3$。
+
+\paragraph{三行动顺序 DP 表与对称反例。}
+回到三行动模型（$p_S=0.95$，成本 $c_D=0.10, c_U=c_E=0.35$，诊断费 $c_{\text{诊}}=0.06$，均匀先验，纯二元失败；注意此费率区别于上文二行动示例的 $0.15$），表~\ref{tab:three_action_zh} 列出未舍入差额：
+
+\begin{table}[t]
+\centering
+\caption{三行动模型根节点精确值对比（$p_S=0.95$，$c_D=0.10, c_U=c_E=0.35$，$c_{\text{诊}}=0.06$，均匀先验）。}
+\label{tab:three_action_zh}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+诊断器 & $V_0$ & $Q_{\mathrm{defer}}$ & $Q_{\mathrm{now}}$ & 可用增益 ($V_1 - V_0$) & 立即相对延后 ($Q_{\mathrm{now}} - Q_{\mathrm{defer}}$) \\
+\midrule
+$M_A$ & $0.482500$ & $0.482500$ & $0.500833$ & $0.018333$ & $0.018333$ \\
+$M_B$ & $0.482500$ & $0.569833$ & $0.584167$ & $0.101667$ & $0.014333$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+可见 $M_B$ 的可用增益约为 $M_A$ 的 \textbf{5.55 倍}，但 $M_A$ 的立即调用相对延后优势（$0.018333$）反而大于 $M_B$（$0.014333$），因为 $M_B$ 的大部分价值在延后时仍可保留。\textbf{两例根节点均应立即调用}（$Q_{\mathrm{now}} > Q_{\mathrm{defer}}$），不可将优势排序反转误读为最优行动反转。
+
+需要界定结论边界：并非“只要行动成本不对称就产生差异”。若令 $c_D = c_E = 0.10 \neq c_U = 0.35$，对调 $D \leftrightarrow E$ 恰好互换 $M_A$ 与 $M_B$ 且保持成本与先验不变，此时两者精确等值（$V_0 = 0.653333, Q_{\mathrm{defer}} = 0.653333, Q_{\mathrm{now}} = 0.667500$，可用增益同为 $0.014167$）。
+
+\paragraph{真正延后诊断的手算模型例。}
+令 $c_D = 0.05, c_U = c_E = 0.35, c_{\text{诊}} = 0.08, p_S = 0.95$，均匀先验与对称探针 $q_{\text{诊}} = 0.85$。精确求解得 $V_0 = 0.532500$，$Q_{\mathrm{now}} = 0.548687$，$Q_{\mathrm{defer}} = 0.563729 = V_1$（$Q_{\mathrm{now}} - Q_{\mathrm{defer}} = -0.015042 < 0$）。此时根节点最优行动是先试便宜的 $D$：有 $31.67\%$ 概率直接成功并省下 $0.08$ 诊断费；仅当 $D$ 失败后，$(U, E)$ 后验跃升至 $(0.4878, 0.4878)$，才触发诊断避免 $0.35$ 的昂贵试错。
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/v03_fig2_same_acc_mi_ZH.pdf}
+\caption{\textbf{相同准确率（$66.7\%$）与相同互信息（$0.918\,\text{bit}$），决策价值截然不同。}(a) 两指标完全相等。(b) 二行动映射下 $M_A$ 与 $M_B$ 收益相反。(c) 三行动 DP 复核：非对称成本下 $M_B$ 增益为 $M_A$ 的 $5.55$ 倍，对称对照下完全相等。来源：\texttt{v03\_experiment\_results.json} 与 \texttt{v04\_verification.json}。}
+\label{fig:same_acc_v4_zh}
+\end{figure}
+
+\section{核心贡献二：等价定理、条件树与 Blackwell 单调性}
+\label{sec:theory_zh}
+
+不含重复行动的合法线性子序列共 $1 + 3 + 6 + 6 = 16$ 条（含长度 $0$ 的立即停止），记作 $\mathcal{S}_{16}$。
+
+\begin{theorem}[固定线性序列等价定理]
+\label{thm:equiv_v4_zh}
+无附加诊断行动（$d_0 = 0$）、成功即终止、成本与预算已知，且非终止失败仅输出与 $Z$ 及行动结果独立的无信息噪声 $Y_t$（如 $q_{\mathrm{fail}} = 1/3$，从而所有失败实现共享同一最优后续策略）时，精确动态规划与最优固定线性序列严格等价：$V_{\mathrm{DP,noDiag}}(\pi) = \max_{\sigma \in \mathcal{S}_{16}} V_{\mathrm{linear}}(\pi, \sigma)$。
+\end{theorem}
+
+\begin{proof}
+反向包含显然。正向固定独立噪声带 $\omega = (Y_1, Y_2, Y_3)$ 的任一实现，确定性策略 $\mu$ 沿全失败路径诱导出唯一固定序列 $\sigma(\mu, \omega) \in \mathcal{S}_{16}$；对 $\omega$ 取期望即得固定序列价值的凸组合，不超过其最大值。有限期有限行动 MDP 存在确定性最优策略，证毕。
+\end{proof}
+
+\paragraph{同案执行轨迹对比。}
+同一 SQL 故障在有区分度报错下：线性序列固定按 $D \to E \to U$ 执行；预编译条件树先试 $D$，若报 \texttt{SCHEMA\_DRIFT} 则转 $E$，若报 \texttt{AMBIGUOUS\_METRIC} 则转 $U$；运行时求解器在线更新 $b^{f,y}$ 并产出与条件树完全相同的动作（$V_{\text{树}} = V_{\text{DP}}$）。固定有限模型下本文未证明运行时 Agent 优于条件树。
+
+\paragraph{三分类对称信道的 Blackwell 降噪证明。}
+保持行动集与费用不变，对 $1/3 \le q_1 \le q_2$：若 $q_1 = q_2$ 两信道相同；若 $q_2 > 1/3$，以概率 $\lambda = (q_1 - 1/3)/(q_2 - 1/3) \in [0,1]$ 保留高质量信号，以概率 $1 - \lambda$ 重抽均匀标签，所得对角概率恰为 $\lambda q_2 + (1-\lambda)\frac{1}{3} = q_1$，非对角均分。由 Blackwell 定理~\cite{blackwell1953equivalent}，最优期望收益随 $q_{\mathrm{fail}}$ 弱单调不减。
+
+\section{实验结果与统计口径}
+\label{sec:results_zh}
+
+主实验在 4,096 个参数世界（$w = 20000\dots 24095$；$\pi \sim \mathrm{Dirichlet}(1,1,1)$，$c_D \in [0.10, 0.35]$，$c_U, c_E \in [0.12, 0.40]$，$c_{\text{诊}} \in [0.02, 0.14]$，$p_S \in [0.85, 0.97]$，$q_{\text{诊}} \in [0.65, 0.95]$）上以精确 DP 求解（脚本：\nolinkurl{p0_exact_proofs_and_counterexamples.py}）。无探针纯二元失败下，16 序列与精确 DP 均值同为 $0.513275$，最大逐世界误差 $2.22 \times 10^{-16}$（核验阈值 $< 10^{-12}$）。在 1,024 世界无探针子集上，按生产脚本第 277 行的严格胜出阈值 $g > 10^{-6}$，表~\ref{tab:fb_v4_zh} 列出四档准确率结果（四点采样不宣称相变；$q_{\mathrm{fail}}=0.55$ 时 $89.84\%$ 世界获益但均值仅 $+0.006855$）。
+
+\begin{table}[t]
+\centering
+\caption{失败反馈准确率提升时的精确 DP 增益（$N = 1{,}024$ 世界子集，无独立探针，生产阈值 $g > 10^{-6}$）。}
+\label{tab:fb_v4_zh}
+\begin{tabular}{lccc}
+\toprule
+失败信号档位 & 准确率 $q_{\mathrm{fail}}$ & 平均净收益增益 & $g > 10^{-6}$ 世界占比 \\
+\midrule
+纯二元失败 & $1/3$ ($33.3\%$) & $0.000000$ & $0.00\%$ ($0/1024$) \\
+弱诊断信号 & $0.55$ ($55.0\%$) & $+0.006855$ & $89.84\%$ ($920/1024$) \\
+中等诊断信号 & $0.75$ ($75.0\%$) & $+0.024332$ & $99.80\%$ ($1022/1024$) \\
+高质量诊断信号 & $0.95$ ($95.0\%$) & $+0.052343$ & $100.00\%$ ($1024/1024$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+在 4,096 世界纯二元失败下引入付费探针，均值由 $0.513275$ 升至 $0.532105$（$+0.018830$，95\% CI $[+0.017894, +0.019766]$，正期权阈值 $V_1 > V_0 + 10^{-9}$，第 258 行）。图~\ref{fig:timing_v4_zh} 显示：$45.12\%$ 无需诊断，$35.79\%$ 首步诊断，$19.09\%$ 仅失败后可能诊断；两者合计 $54.88\%$ 为获益世界占比，而实际路径调用率仅 $40.28\%$（$=35.79\% + 4.49\%$），因延后世界中首步便宜尝试常直接成功。
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/v03_fig3_timing_paths_ZH.pdf}
+\caption{\textbf{4,096 世界诊断时机分布与实际路径调用率。}(a) 按世界策略分类。(b) 执行路径分解：为何 $54.88\%$ 获益世界占比高于 $40.28\%$ 实际调用率。来源：\texttt{p0\_exact\_proofs.json}（$N=4{,}096$）。}
+\label{fig:timing_v4_zh}
+\end{figure}
+
+\section{工程检查清单与局限}
+\label{sec:discussion_zh}
+
+团队在决定是否升级线性脚本前，可从历史日志核查四项：（1）估计 $P(Y \mid Z)$，若失败仅返回不透明退出码或均匀噪声\textbf{且不存在可用的独立诊断探针}，则由定理~\ref{thm:equiv_v4_zh} 保留线性序列即可；（2）估计行动成本 $(c_D, c_U, c_E)$，优先让报错区分\textbf{高成本}根因而非盲目追高总准确率；（3）当某项直接行动远便宜于其余行动时，比较 $Q_{\mathrm{now}}$ 与 $Q_{\mathrm{defer}}$，不要默认先诊断；（4）报错类别与先验稳定时直接编译静态条件树，仅当共同故障、静默误判或工具集快速膨胀打破单故障有限边界时，再实证评估在线规划。
+
+\appendix
+
+\section{附带研究：顺序版本选择}
+\label{app:version_zh}
+在独立的五轮蒙特卡洛版本选择模拟（$N=4{,}096$ 世界，每轮四候选，选版集与评价集分离、同任务重放）中，不迭代对照组配对反转率 $0.000\%$；首轮准确率选择捕获净福利选择器增益的 $81.64\%$（$0.9505$ 对 $0.9530$，基准 $0.9394$），引发 $23.17\%$ 单步反转（最终准确率 $0.017\%$，净福利 $0.009\%$），但连续两步反转仅 $0.087\%$。
+
+\bibliographystyle{plain}
+\bibliography{paper3_v04}
+
+\end{document}

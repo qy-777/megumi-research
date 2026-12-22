@@ -1,0 +1,291 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{enumitem}
+\hypersetup{colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{definition}{Definition}
+\newtheorem{remark}{Remark}
+
+\title{\textbf{Who Should Speak?}\\
+\large The Cost of Reversing Communication in Agent Teams}
+\author{Wu Sun\\
+\small MEGUMI Research Project --- Working Paper v0.4.1 (Release Candidate)}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+When two agents each hold part of the private information required for a joint decision, protocol designers routinely ask how many bits to transmit, but rarely ask \emph{who should speak}. This paper asks a direct question: if the same decision is made by reversing who sends a single one-way message, how much additional information is required to reproduce the original judgment? In single-dimensional threshold coordination ($a = \mathbf{1}\{v > c\}$) with integrable independent types and optimal Bayesian threshold decoding, we prove that any $M$-message protocol in one direction can be simulated almost everywhere (and state-by-state once zero-probability messages are assigned finite thresholds) by $M+1$ messages in the reverse direction; consequently, one extra bit provides a worst-case guarantee against choosing the wrong speaker ($W^*_{E \to R}(b) \le W^*_{R \to E}(b+1)$ for all $b \ge 0$). Under arbitrary multi-dimensional private information, binary actions preserve this guarantee only at a positive integer budget of $1$ bit versus $2$ bits. Beyond that boundary, the guarantee breaks: we prove exact global-optimum counterexamples where optimal $2$-bit forward communication strictly beats reverse optimal $3$-bit communication under multi-dimensional types ($0.500$ vs.\ $0.375$), and optimal $1$-bit forward communication strictly beats reverse optimal $2$-bit communication under three execution actions ($1.000$ vs.\ $13/18 \approx 0.7222$). Extending the bilateral core to organizations, we derive the exact broadcast-amortization threshold $\Delta < \lambda(1 - 1/N)$ for one-to-many reuse, analyze dynamic maintenance capital under endogenous state depletion, and evaluate a $9$-protocol finite-horizon Bellman suite across $1{,}024$ confirmation worlds ($2{,}048$ trajectories): under deterministic dynamics, public action history eliminates active communication ($0$ bits); under private shocks on a synchronized link with observable silence, real $1$-bit event-triggered coding recovers $99.75\%$ of full-state incremental welfare at $0.1302$ active bits/period (marginal symbol entropy $0.6505$ bits/period) and beats a rate-matched dev-tuned periodic baseline by $+0.0346$ ($95\%$ CI $[+0.0328, +0.0364]$), whereas phase-aligned predictable shock schedules or unsynchronized timing-flag fees narrow or reverse that advantage.
+\end{abstract}
+
+\section{Introduction: A Concrete Decision Before Any General Theory}\label{sec:intro}
+
+Consider a shared specialist---an on-call reliability engineer, a specialized GPU serving node, or a senior legal reviewer---handling urgent incoming requests. A \emph{requester} ($R$) observes how much loss is avoided if the current task is handled immediately, denoted $v \in \mathbb{R}$. The \emph{specialist} or \emph{expert} ($E$) observes the private opportunity cost $c \in \mathbb{R}$ of interrupting background maintenance or other queued work. Both agents share the same organizational objective: execute the task ($a = 1$) if and only if $v > c$, and refuse or defer it ($a = 0$) otherwise, yielding joint payoff $u(v, c, a) = a(v - c)$.
+
+Under a tight bandwidth, latency, or context-window budget, suppose the team is restricted to a \textbf{single one-way message} of fixed length $b$ bits before the receiver makes the final accept-or-refuse decision. There is no second round of negotiation. The protocol designer faces an architectural choice often overlooked when teams tune only message length:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Expert-speaks ($E \to R$)}: The specialist compresses $c$ into $b$ bits and sends the message to the requester, who combines it with $v$ and decides $a \in \{0, 1\}$.
+    \item \textbf{Requester-speaks ($R \to E$)}: The requester compresses $v$ into $b$ bits and sends the message to the specialist, who combines it with $c$ and decides $a \in \{0, 1\}$.
+\end{itemize}
+Reversing the arrow swaps both \emph{who compresses private information} and \emph{who holds final decision authority}.
+
+Before stating any theorem, test that intuition on a concrete hand-worked example. Suppose the specialist's private cost $c$ is drawn uniformly from $\{2, 4, 6, 8\}$, and the requester's private value $v$ is drawn independently from $\{2, 5, 9\}$. Under an \textbf{Expert-speaks $1$-bit protocol} ($M = 2$ messages), the specialist sends $m_1$ (``low cost'') when $c \in \{2, 4\}$ and $m_2$ (``high cost'') when $c \in \{6, 8\}$. The conditional mean costs are $\mu_1 = \mathbb{E}[c \mid m_1] = 3$ and $\mu_2 = \mathbb{E}[c \mid m_2] = 7$. Upon receiving $m_k$, the requester accepts if and only if $v > \mu_k$.
+
+\begin{table}[t]
+\centering
+\caption{Six-cell action matrix for the running order-routing example ($c \in \{2,4,6,8\}$ uniform; $m_1=\{2,4\}\Rightarrow\mu_1=3$, $m_2=\{6,8\}\Rightarrow\mu_2=7$). Each row is the requester's binary response pattern $(a(v, m_1), a(v, m_2))$.}
+\label{tab:six_cell}
+\begin{tabular}{lccc}
+\toprule
+Requester value $v$ & Receive $m_1$ ($\mu_1 = 3$) & Receive $m_2$ ($\mu_2 = 7$) & Response pattern $(a_1, a_2)$ \\
+\midrule
+$v = 2$ & Refuse ($a=0$) & Refuse ($a=0$) & $(0, 0)$ --- Always refuse \\
+$v = 5$ & Accept ($a=1$) & Refuse ($a=0$) & $(1, 0)$ --- Accept iff low cost \\
+$v = 9$ & Accept ($a=1$) & Accept ($a=1$) & $(1, 1)$ --- Always accept \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:six_cell} displays all six cells of the induced decision rule. Now reverse the communication direction: the requester must speak, and the specialist must act. The requester does not need to transmit the exact value $v$; it suffices to transmit which of the three \emph{response patterns}---$(0,0)$, $(1,0)$, or $(1,1)$---applies to $v$. Because there are $3$ distinct patterns, a fixed-length $2$-bit payload ($\lceil \log_2 3 \rceil = 2$, e.g., \texttt{00}, \texttt{01}, \texttt{10}) is sufficient. Upon receiving the pattern, the specialist privately evaluates which message $m(c) \in \{m_1, m_2\}$ it \emph{would} have sent in the forward protocol and looks up the corresponding entry of the received pattern. Every $(v, c)$ pair receives the exact same action.
+
+This construction frames our central question:
+\begin{quote}
+\emph{When the same decision is made by reversing who sends a one-way message, how much more information must be transmitted to reproduce the original judgment---and when does that bound break?}
+\end{quote}
+
+\section{Related Work: Positioning the Debate}\label{sec:related}
+
+\paragraph{Team Theory and Bounded-Communication Auctions.}
+Classical team theory, formalized by Marschak and Radner~\cite{marschak1972team} (Chapters 2--4), studies decentralized decision-makers who share a common payoff function but observe different components of the state of the world. In mechanism design, Blumrosen, Nisan, and Segal~\cite{blumrosen2007auctions} (Section 3 and Theorem 1) analyze single-item auctions with severely bounded communication ($b$ bits per bidder), proving that optimal protocols use threshold partitions and that asymmetric welfare gaps arise under $1$-bit messaging. Unlike strategic auctions (which require incentive compatibility), our team setting isolates the pure information-compression cost of reversing who speaks and who acts.
+
+\paragraph{One-Way Communication Complexity and \textsc{INDEX}.}
+In theoretical computer science, one-way communication complexity~\cite{kushilevitz1997cc} (Chapter 4, Section 4.2) establishes exponential separations between communication directions for worst-case zero-error function evaluation. In the classical \textsc{INDEX} problem, the indexing party holds one of $2^b$ positions $x \in \{1, \dots, 2^b\}$ and the other party holds a binary vector $y \in \{0, 1\}^{2^b}$ with full support. One-way zero-error evaluation of $y_x$ requires only $b$ bits in the forward direction, whereas the reverse direction requires $2^b$ bits because any collision between two distinct vectors $y \neq y'$ necessarily errs on any coordinate where they differ. That classical result is worst-case and zero-error; it cannot be extrapolated mechanically to expected welfare under approximate decoding. Our Counterexample 1 in Section~\ref{sec:counterexamples} adapts the \textsc{INDEX} geometry to expected welfare with optimal majority decoding and proves a strict finite-bandwidth violation ($2$ bits $> 3$ bits).
+
+\paragraph{Distributed Dispatching, Infrastructure-Aware Routing, and Event-Triggered Control.}
+Goren, Vargaftik, and Moses~\cite{goren2020dispatching} study distributed dispatching in the parallel server model, showing that when multiple dispatchers act concurrently, naive queue-length visibility causes herding (an ``information paradox''), which they resolve via distributed protocols (\emph{Tidal Water Filling}) that account for other dispatchers. In multi-agent LLM orchestration, Kabir, Zheng, and Lou~\cite{kabir2026inframind} introduce \textsc{INFRAMIND}, a hierarchical reinforcement-learning framework coupling task planning with live serving telemetry (queue depths, KV-cache utilization, and deadlines). Our organizational extensions share this systems motivation, but our simulations are stylized single-specialist models rather than full-cluster systems; we do not claim numerical superiority over multi-dispatcher or LLM serving frameworks. Finally, our dynamic state-tracking study draws on event-triggered control~\cite{heemels2012etc}, enforcing a real $1$-bit payload per trigger and auditing both active payload bits and timing/silence information.
+
+\section{Bilateral Communication Direction Theory}\label{sec:theory}
+
+\subsection{Formal Model and Definitions}\label{sec:model}
+
+\begin{definition}[Bilateral Coordination Game]
+Agents $R$ and $E$ observe independent private types $v \in \mathcal{V}$ and $c \in \mathcal{C}$ drawn from known prior distributions $F_V$ and $F_C$ with finite expectations ($\mathbb{E}[|v|], \mathbb{E}[|c|] < \infty$). The team selects an action $a \in \mathcal{A}$ to maximize common expected utility $\mathbb{E}[u(v, c, a)]$. In the \emph{single-dimensional threshold model}, $\mathcal{V}, \mathcal{C} \subseteq \mathbb{R}$, $\mathcal{A} = \{0, 1\}$, and $u(v, c, a) = a(v - c)$.
+\end{definition}
+
+Before communication, both agents know $(F_V, F_C)$, $u$, and the agreed deterministic protocol (shared codebook and decoding rule). Communication is \textbf{one-way and single-round} with a fixed-length codebook of $M = 2^b$ messages ($b \ge 0$ bits); the receiver executes $a \in \mathcal{A}$. Threshold ties are broken by a fixed convention (accept iff $v > \mu$, refuse on $v = \mu$). We separate \textbf{gross welfare} (before communication fees) from \textbf{net welfare} (after deducting per-bit fee $\lambda \ge 0$). Let $W^*_{E \to R}(b)$ and $W^*_{R \to E}(b)$ denote the supremum of gross expected welfare achievable by $b$-bit protocols in each direction. Under zero communication ($b = 0$), the team selects the better decision authority \emph{ex ante}:
+\begin{equation}\label{eq:w0}
+    W_0^* = \max\!\Big\{\underbrace{\mathbb{E}\big[(v - \mathbb{E}[c])_+\big]}_{W_0^R\text{ (Requester acts)}},\; \underbrace{\mathbb{E}\big[(\mathbb{E}[v] - c)_+\big]}_{W_0^E\text{ (Expert acts)}}\Big\}.
+\end{equation}
+Full-information welfare is $W_{\text{full}} = \mathbb{E}[(v - c)_+]$.
+
+\subsection{The Single-Dimensional $+1$-Bit Direction Bound}\label{sec:thm1}
+
+\begin{theorem}[Single-Dimensional $+1$-Bit Direction Bound]\label{thm:1d}
+In the single-dimensional threshold model with integrable independent types $(v, c)$ and fixed tie-breaking ($a = \mathbf{1}\{v > \mu\}$), let $(m_E, d_R)$ be any $M$-message $E \to R$ protocol with optimal Bayesian threshold decoding. Then there exists an $(M+1)$-message $R \to E$ protocol $(m_R^{\text{sim}}, d_E^{\text{sim}})$ that reproduces the action of $(m_E, d_R)$ almost everywhere (and state-by-state on all of $\mathcal{V} \times \mathcal{C}$ once any zero-probability message is assigned an arbitrary finite threshold). Consequently, allowing reverse re-optimization yields, for every integer $b \ge 0$:
+\begin{equation}\label{eq:1bit_bound}
+    W^*_{E \to R}(b) \le W^*_{R \to E}(b + 1) \qquad \text{and} \qquad W^*_{R \to E}(b) \le W^*_{E \to R}(b + 1).
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Fix any $M$-message encoder $m_E: \mathcal{C} \to \{1, \dots, M\}$. For each message $k$ with $\mathbb{P}(m_E(c) = k) > 0$, integrability ensures a well-defined finite conditional mean $\mu_k = \mathbb{E}[c \mid m_E(c) = k]$; for any zero-probability message, assign an arbitrary finite threshold $\mu_k \in \mathbb{R}$. Optimal Bayesian decoding sets $d_R(v, k) = \mathbf{1}\{v > \mu_k\}$. Sorting $\{\mu_1, \dots, \mu_M\}$ and merging coincident thresholds yields $K' \le M$ strictly increasing thresholds $\tilde{\mu}_1 < \tilde{\mu}_2 < \dots < \tilde{\mu}_{K'}$.
+
+For any $v \in \mathcal{V}$, the response vector $r(v) = (\mathbf{1}\{v > \tilde{\mu}_1\}, \dots, \mathbf{1}\{v > \tilde{\mu}_{K'}\})$ is non-increasing in coordinate index (single-crossing), so it is uniquely determined by the count $s(v) = \sum_{j=1}^{K'} \mathbf{1}\{v > \tilde{\mu}_j\} \in \{0, 1, \dots, K'\}$, which takes at most $K' + 1 \le M + 1$ values corresponding to the $K'+1$ intervals partitioned by $\tilde{\mu}_1 < \dots < \tilde{\mu}_{K'}$. In the reverse protocol $(m_R^{\text{sim}}, d_E^{\text{sim}})$, $R$ transmits $s(v)$ (using at most $M+1$ symbols); $E$ computes $k = m_E(c)$, finds its rank $j(k)$ among the distinct thresholds, and executes $\mathbf{1}\{s(v) \ge j(k)\} = \mathbf{1}\{v > \tilde{\mu}_{j(k)}\} = d_R(v, m_E(c))$. Thus $(m_R^{\text{sim}}, d_E^{\text{sim}})$ reproduces $(m_E, d_R)$ state-by-state and achieves identical expected welfare. For $M = 2^b$, $M + 1 \le 2^{b+1}$ fits inside $b+1$ bits, and re-optimizing over all $(b+1)$-bit $R \to E$ protocols weakly improves welfare, proving~\eqref{eq:1bit_bound}. The symmetric bound follows by swapping $(v, c)$ with $(-c, -v)$.
+\end{proof}
+
+\paragraph{Tightness.}
+Consider $M$ distinct costs $c_1 < \dots < c_M$ (each with positive probability) and $M+1$ values $v_0 < c_1 < v_1 < \dots < c_M < v_M$ (each with positive probability, no ties). Forward $M$-message communication transmits $c$ losslessly and attains $W_{\text{full}}$ with a unique strictly optimal action on every $(v_i, c_j)$. Any reverse protocol with at most $M$ messages must merge two distinct values $v_a < v_b$ into one message by the pigeonhole principle; since some $c_k \in (v_a, v_b)$ has positive probability, the expert cannot simultaneously accept for $v_b$ and refuse for $v_a$ at $c_k$, incurring strict welfare loss. Thus $M+1$ reverse messages are strictly necessary both to simulate the forward protocol and to match its optimal expected welfare.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs_v03/fig1_mechanism_6cell_EN.pdf}
+\caption{\textbf{Mechanism of Theorem~\ref{thm:1d} and Proposition~\ref{prop:binary} (hand-worked example).} (a) Forward $1$-bit protocol ($M=2$, $\mu_1=3, \mu_2=7$) on $v \in \{2,5,9\}$ induces $3$ ordered response patterns. (b) Reverse $2$-bit simulation encodes the $3$ monotone patterns; the fourth binary pattern $(0,1)$ is excluded by single-crossing in 1D but can occur in general binary-action tasks (Proposition~\ref{prop:binary}).}
+\label{fig:mechanism}
+\end{figure}
+
+\subsection{General Binary-Action 1-Bit Bound}\label{sec:prop1}
+
+\begin{proposition}[General Binary-Action $1$-Bit Bound]\label{prop:binary}
+For any bilateral coordination game with arbitrary (possibly multi-dimensional) private types $(x, y)$, arbitrary common utility $u(x, y, a)$, and binary actions $|\mathcal{A}| = 2$, for positive integer budget $b = 1$ ($M = 2$), any $1$-bit protocol in one direction can be simulated state-by-state by a $2$-bit protocol ($4$ messages) in the reverse direction: $W^*_{A \to B}(1) \le W^*_{B \to A}(2)$ and $W^*_{B \to A}(1) \le W^*_{A \to B}(2)$.
+\end{proposition}
+
+\begin{proof}
+Under any $1$-bit $A \to B$ protocol $(m_A, d_B)$, each type $y \in \mathcal{Y}$ induces a binary response pair $(d_B(y, 0), d_B(y, 1)) \in \{0, 1\}^2$, yielding at most $2^2 = 4$ distinct patterns, which fit in $2$ reverse bits.
+\end{proof}
+
+More generally, $M$ forward messages and $|\mathcal{A}| = A$ actions induce at most $A^M$ response patterns (requiring at most $\lceil M \log_2 A \rceil$ reverse bits). Once $b \ge 2$ ($M \ge 4$) or $A \ge 3$, $A^M > 2^{b+1}$ and the $+1$-bit bound can fail.
+
+\section{Exact Global-Optimum Counterexamples Breaking the Bound}\label{sec:counterexamples}
+
+\subsection{Counterexample 1: Multi-Dimensional Private Information ($2$ Bits $>$ $3$ Bits)}\label{sec:ce1}
+
+Let $A$ observe a uniform index $x \in \{0, 1, 2, 3\}$ ($4$ types) and $B$ independently observe a uniform sign vector $y \in \{-1, +1\}^4$ ($16$ types), with $a \in \{0, 1\}$ and $u(x, y, a) = a \cdot y_x$. Forward $2$ bits reveals $x$ losslessly, giving $W^*_{A \to B}(2) = 32/64 = \mathbf{0.500}$. In the reverse direction, $B$ partitions $16$ distinct vectors into at most $8$ bins $B_1, \dots, B_8$. Optimal decoding in bin $B_j$ uses the coordinate-wise majority vector $m^{(j)} \in \{-1, +1\}^4$, incurring loss equal to the sum of Hamming distances $\sum_{y \in B_j} d_H(y, m^{(j)})$. Because all $16$ vectors are distinct, at most one equals $m^{(j)}$, so $L(B_j) \ge |B_j| - 1$, giving total loss $\sum_{j=1}^8 L(B_j) \ge 16 - 8 = 8$. Partitioning into $8$ Hamming-distance-$1$ pairs attains loss $8$, certifying the exact global optimum $W^*_{B \to A}(3) = (32 - 8)/64 = \mathbf{0.375}$ (strict gap $+0.125$).
+
+\subsection{Counterexample 2: Multi-Action Execution ($|\mathcal{A}| = 3$: $1$ Bit $>$ $2$ Bits)}\label{sec:ce2}
+
+Let $\mathcal{A} = \{0, 1, 2\}$, $x \in \{0, 1\}$ uniform, $y = (y_0, y_1) \in \{0, 1, 2\}^2$ independent uniform, and $u(x, y, a) = \mathbf{1}\{a = y_x\}$. Forward $1$ bit reveals $x$ losslessly, giving $W^*_{A \to B}(1) = \mathbf{1.000}$. Reverse $2$ bits partitions $9$ distinct pairs into at most $4$ bins; in each bin $B_j$, at most one pair matches the plurality representative $\hat{y}^{(j)}$, so $L(B_j) \ge |B_j| - 1$ and total loss is at least $9 - 4 = 5$. Grouping by $y_0$ and splitting the third row into sizes $2$ and $1$ (bin sizes $3,3,2,1$; losses $2,2,1,0$) attains loss $5$ (Figure~\ref{fig:counterexamples}(b)), independently verified by exact subset DP over all $2^9 = 512$ subsets: $W^*_{B \to A}(2) = (18 - 5)/18 = \mathbf{13/18 \approx 0.7222}$ (strict gap $+0.2778$).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs_v03/fig2_counterexamples_EN.pdf}
+\caption{\textbf{Exact global-optimum counterexamples breaking the $+1$-bit bound.} (a) Forward optimal $b$-bit welfare vs.\ reverse global-optimum $(b+1)$-bit welfare for multi-dimensional binary ($0.500$ vs.\ $0.375$) and multi-action $|\mathcal{A}|=3$ ($1.000$ vs.\ $13/18$). (b) Optimal $4$-bin partition of the $3 \times 3$ grid (bin sizes $3,3,2,1$; losses $2,2,1,0$; total loss $5/18$).}
+\label{fig:counterexamples}
+\end{figure}
+
+\section{Continuous Numerical Verification and Organizational Broadcast}\label{sec:continuous}
+
+Across $4{,}096$ continuous power-law worlds ($p_a, p_b \in [0.35, 4.0]$, $256$-point midpoint quadrature), numerically optimized $1$-bit and $2$-bit protocols satisfy Theorem~\ref{thm:1d} with $0 / 4{,}096$ violations. Zero-communication best authority is $W_0^* = 0.147106$ and full information is $W_{\text{full}} = 0.167347$ (total information gain $0.020241$). The mean absolute direction gap shrinks by $87.5\%$ from $1$ bit ($0.00257$, $12.7\%$ of total gain) to $2$ bits ($0.00032$, $1.6\%$ of total gain). Per-world mirror direction-difference residual is $\le 1.0 \times 10^{-8}$, while full welfare-loss quadrature mirror error is $\le 3.34 \times 10^{-5}$.
+
+\paragraph{Broadcast Cost Amortization.}
+When one specialist serves $N \ge 1$ independent requesters at per-bit fee $\lambda \ge 0$, let $\Delta = W_R - W_E$ be the bilateral gross welfare advantage of requester-speaks. Specialist $1$-bit broadcast ($W_E - \lambda/N$) strictly beats requester $1$-bit unicast ($W_R - \lambda$) if and only if
+\begin{equation}\label{eq:bcast}
+    \Delta < \lambda\left(1 - \frac{1}{N}\right),
+\end{equation}
+with an exact tie when $\Delta = \lambda(1 - 1/N)$ (including $N = 1, \Delta = 0$). For $\Delta < 0$ (or $\Delta = 0, N > 1, \lambda > 0$), specialist strictly wins. For $0 < \Delta < \lambda$, specialist overtakes requester at integer $N > \lambda / (\lambda - \Delta)$ (e.g., $\lambda=0.010, \Delta=0.006 \Rightarrow N \ge 3$). For $\Delta \ge \lambda$ (or $\lambda = 0$ with $\Delta > 0$), requester unicast \emph{never} flips regardless of $N$ (e.g., $\lambda=0.010, \Delta=0.012$). Across $4{,}096$ worlds ($\lambda = 0.010$), overall specialist win rates are $94.65\%$ ($N=4$), $96.19\%$ ($N=16$), and $96.58\%$ ($N=64$), while conditional flip rates among the $2{,}049$ bilateral requester-optimal worlds are $89.31\%$, $92.39\%$, and $93.17\%$ (Figure~\ref{fig:broadcast}). This isolates sender-side amortization; receiver processing fees, quote staleness, or multi-requester capacity contention~\cite{goren2020dispatching} can eliminate the broadcast advantage.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs_v03/fig3_broadcast_flip_EN.pdf}
+\caption{\textbf{Broadcast cost amortization.} (a) Analytic boundary $\Delta/\lambda = 1 - 1/N$ separating the specialist-broadcast win region from the never-flip region ($\Delta \ge \lambda$). (b) Empirical overall win rate ($n = 4{,}096$) vs.\ conditional flip rate among the $2{,}049$ bilateral requester-optimal worlds.}
+\label{fig:broadcast}
+\end{figure}
+
+\section{Dynamic Maintenance Capital and Actions as Information}\label{sec:d4}
+
+In $4{,}096$ dynamic maintenance-capital worlds ($T = 128$), accepting an order drains hidden capital $K_t \in [0, 1]$ by $d$ and raises post-action incident risk $p_0(1 - K_t^{\text{post}})^2$, while refusing recovers $r$. Static requester $1$-bit protocols accept $70.42$ orders/100 periods but collapse $K_t$ to $0.0978$ ($24.82$ incidents/100, net welfare $-0.3175$). Dynamic specialist $1$-bit broadcast cuts incidents by $74.5\%$ to $6.32$/100 ($+0.0146$ net welfare), while also reducing accepted orders to $36.66$/100 (and outperforming dynamic requester $1$-bit at $+0.0056$ in $62.92\%$ of worlds).
+
+\subsection{Nine-Protocol Fair Evaluation Under Finite-Horizon Bellman Control}
+
+Under deterministic dynamics with common initial state $K_0 = 0.85$ and known $(d, r)$, public action history $(a_0, \dots, a_{t-1})$ reconstructs $K_t$ exactly with $0$ active bits by induction. When private shocks arrive (probability $0.15$: $-0.30$ with prob $0.7$, $+0.20$ with prob $0.3$), history reconstruction drifts. All protocols share the exact finite-horizon undiscounted Bellman threshold ($\gamma = 1, T = 128, N_{\text{grid}} = 101$, post-action clipping before shock; full specification in Appendix~\ref{app:tech}):
+\begin{equation}\label{eq:bellman}
+    \tau_t^*(K) = \mathbb{E}[c_{\text{base}}] + \big[L(K_A) - L(K_R)\big] + \big[J_{t+1}^{\text{post}}(K_R) - J_{t+1}^{\text{post}}(K_A)\big].
+\end{equation}
+
+We evaluate \textbf{nine protocols} on $1{,}024$ fresh confirmation worlds (IDs $70{,}000$--$71{,}023$, $2$ paired trajectories/world $= 2{,}048$ trajectories), after tuning codebooks over a finite $7$-candidate family and estimating target active rate ($r = 0.1290$ bits/step, $m = 16.51$ slots) on a separate $256$-world dev set ($60{,}000$--$60{,}255$):
+\begin{itemize}[leftmargin=1.5em]
+    \item \texttt{F} (Full-State Bellman DP reference) and \texttt{H} (History-Only, $0$ bits).
+    \item \texttt{L} (Legacy Periodic: $t \bmod 7 = 0$, $19$ slots $= 0.1484$ b/step, always updates $-0.25/+0.20$, retained strictly as a diagnostic row).
+    \item \texttt{P} (Dev-Tuned Fixed-Clock Periodic + History: pre-scheduled $16$ or $17$ evenly spaced slots matching $r = 0.1290$ b/step; tuned over $7$ candidate codebooks to $(-0.30, 0.0)$ allowing ``keep prediction''---not a global optimum over all periodic protocols---bracketed by exact \texttt{P16} and \texttt{P17}).
+    \item \texttt{C} (Continuous $1$-Bit + History: $1.000$ b/step with dev-tuned $(-0.30, 0.0)$ codebook).
+    \item \texttt{E} / \texttt{E0} (Event-Triggered $1$-Bit: triggers when $|K_t - \hat{K}_t| > 0.12$, sends $-0.30 / +0.20$; note that \texttt{E} and \texttt{E0} are identical in this run and represent a single protocol evaluation, not two independent validations).
+    \item \texttt{S\_ev} vs.\ \texttt{S\_per} (Same-Codebook Comparison: both use $(-0.30, 0.0)$, with \texttt{S\_per} identical to \texttt{P} at $0.1290$ active b/step and \texttt{S\_ev} at $0.1588$ active b/step, $+23.1\%$ higher).
+    \item \texttt{T} (Timing-Only Control: trigger pulse with no direction bit, applies dev-tuned $-0.15$).
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Nine-protocol fair comparison on $1{,}024$ fresh confirmation worlds ($2{,}048$ trajectories, $T=128$, $\gamma=1$, $N_{\text{grid}}=101$) under baseline private shocks. Under deterministic no-shock dynamics, \texttt{H}, \texttt{P}, \texttt{C}, \texttt{E}/\texttt{E0}, and \texttt{F} are all identical ($+0.125317$), while legacy \texttt{L} drops to $+0.117205$.}
+\label{tab:d4_v041}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+Protocol & Net Welfare & Inc/100 & Acc/100 & Active b/step & Marginal $H(S)$ & $|K - \hat{K}|$ \\
+\midrule
+\texttt{H} (History-Only) & $-0.016591$ & $7.08$ & $28.34$ & $0.0000$ & $0.0000$ & $0.3095$ \\
+\texttt{L} (Legacy Periodic diag.) & $+0.042419$ & $3.65$ & $24.64$ & $0.1484$ & $0.7507$ & $0.1686$ \\
+\texttt{P} / \texttt{S\_per} (Dev-Tuned Periodic) & $+0.048703$ & $3.35$ & $23.76$ & $0.1290$ & $0.6827$ & $0.1463$ \\
+\quad \emph{Bracket:} \texttt{P16} / \texttt{P17} & $+0.0475 / +0.0491$ & $3.41 / 3.33$ & $23.8 / 23.7$ & $0.1250 / 0.1328$ & $0.668 / 0.697$ & $0.149 / 0.145$ \\
+\texttt{T} (Timing-Only pulse) & $+0.053717$ & $2.22$ & $23.97$ & $0.4959^*$ & $1.0000$ & $0.0897$ \\
+\texttt{S\_ev} (Same-codebook event) & $+0.080971$ & $1.39$ & $22.45$ & $0.1588$ & $0.7801$ & $0.0369$ \\
+\texttt{C} (Continuous 1b + Hist) & $+0.080978$ & $1.39$ & $22.45$ & $1.0000$ & $0.4788$ & $0.0367$ \\
+\textbf{\texttt{E} / \texttt{E0} (Event-Trig 1b)} & $\mathbf{+0.083302}$ & $\mathbf{1.34}$ & $22.58$ & $\mathbf{0.1302}$ & $0.6505$ & $\mathbf{0.0016}$ \\
+\texttt{F} (Full-State DP Ref.) & $+0.083557$ & $1.35$ & $22.64$ & --- & --- & $0.0000$ \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{0.3em}
+\begin{flushleft}
+\footnotesize $^*$For \texttt{T}, $0.4959$ is the average trigger pulse count per period (a timing signal with no direction payload bit).
+\end{flushleft}
+\end{table}
+
+Table~\ref{tab:d4_v041} and Figure~\ref{fig:d4_v04} establish four rigorous conclusions:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Deterministic sanity gate passed}: Without shocks, \texttt{H}, \texttt{P}, \texttt{C}, \texttt{E}/\texttt{E0}, and \texttt{F} all achieve exact parity ($+0.125317$, $0.0000$ state error), confirming that \texttt{P}'s keep-prediction codeword eliminates the legacy corruption seen in \texttt{L} ($+0.117205$).
+    \item \textbf{Non-inferiority and fair periodic comparison}: Under private shocks, \texttt{E}/\texttt{E0} achieves $+0.083302$ vs.\ $+0.083557$ for \texttt{F} (paired diff $-0.000255$, SE $0.000075$, one-sided $95\%$ lower bound $-0.000378 > -0.001$, passing non-inferiority; $\eta_E = 99.75\%$). At an active rate matched within $0.0012$ bits/step ($0.1302$ vs.\ $0.1290$), \texttt{E} beats dev-tuned periodic \texttt{P} ($+0.048703$, $\eta_P = 65.20\%$) by $+0.034599$ ($95\%$ CI $[+0.032768, +0.036429]$). Under the same $(-0.30, 0.0)$ codebook, \texttt{S\_ev $-$ S\_per} $= +0.032267$ ($95\%$ CI $[+0.030456, +0.034079]$), reflecting the total difference between the two transmission mechanisms with unmatched active payload ($0.1588$ vs.\ $0.1290$, $+23.1\%$).
+    \item \textbf{Explicit timing-fee counterexample}: On an \emph{unsynchronized} link where \texttt{E} must transmit a $1$-bit trigger flag every period (total $1 + r_E$ bits/step) while \texttt{P} uses pre-scheduled slots (total $r_P$ bits/step), \texttt{P} overtakes \texttt{E} whenever the per-bit fee exceeds
+    \[
+        \lambda_{\text{flip}} = \frac{W_E - W_P}{1 + r_E - r_P}.
+    \]
+    In the baseline regime, $\lambda_{\text{flip}} = 0.034599 / (1 + 0.1302 - 0.1290) = \mathbf{0.034558}$ welfare units/bit.
+    \item \textbf{Targeted counterexample regimes ($256$ fresh worlds each)}: When shocks arrive on a predictable schedule (\textbf{CE-A}: $t \bmod 8 = 0$, prob $0.80$, evaluated under the shared average-probability approximate Bellman policy), \texttt{P} rises to $+0.093519$ ($r_P = 0.1289$) vs.\ \texttt{E} at $+0.100195$ ($r_E = 0.0848$), giving $\lambda_{\text{flip}} = 0.006676 / (1 + 0.0848 - 0.1289) = \mathbf{0.006984}$. Crucially, \textbf{slot alignment} drives this gain: \texttt{P16} ($16$ uniform slots, aligned with $t \bmod 8 = 0$) achieves $+0.099066$---matching continuous \texttt{C} ($+0.099066$) and nearly matching \texttt{E} ($+0.100195$)---whereas \texttt{P17} ($17$ uniform slots, which shifts the entire schedule out of alignment rather than adding one slot on top) drops sharply to $+0.086649$. Thus periodic communication under predictable shocks is advantageous only when the schedule is phase-aligned with shock arrival. Under rare asymmetric shocks (\textbf{CE-B}: prob $0.04$, $90\%$ $-0.40$), timing-only \texttt{T} reaches $+0.097870$, nearly matching \texttt{E} ($+0.102306$) and beating \texttt{P} ($+0.085881$).
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs_v04/fig4_d4_v04_EN.pdf}
+\caption{\textbf{Nine-protocol D4 v0.4 results.} (a) Mean net welfare across $1{,}024$ confirmation worlds ($2{,}048$ trajectories) under baseline private shocks. (b) Counterexample regimes: predictable-time shocks (CE-A) lift aligned periodic schedules close to \texttt{E}, while rare asymmetric shocks (CE-B) allow timing-only \texttt{T} to capture nearly all of \texttt{E}'s gain.}
+\label{fig:d4_v04}
+\end{figure}
+
+\section{MEGUMI Framework Mapping and Engineering Guidelines}\label{sec:discussion}
+
+This paper is part of the MEGUMI research program~\cite{megumi_repo,megumi_zenodo}; all simulations were executed in standalone Python/CUDA scripts, and all theorems are standalone proofs. For system designers: (1) in 1D threshold tasks, $+1$ bit insures against wrong speaker direction; (2) in multi-dimensional or multi-action routing, evaluate both directions explicitly; (3) use $\Delta < \lambda(1 - 1/N)$ for one-to-many broadcast; and (4) in dynamic stateful teams, use shared action logs first, then choose event-triggered coding when shocks are unpredictable on synchronized links, or phase-aligned periodic coding when shock schedules are known and aligned or timing flags are costly.
+
+\appendix
+\section{Technical Appendix: Dynamic Model, Protocols, and Reproduction}\label{app:tech}
+
+\paragraph{1. Dynamic Model, Event Order, and Parameter Distributions.}
+Over $T = 128$ periods with $K_0 = \hat{K}_0 = 0.85$, each world $w$ draws parameters independently via SplitMix64 from: $v_{\max} \sim U[0.70, 1.30]$, $c_{\max} \sim U[0.40, 0.80]$, $d \sim U[0.14, 0.28]$, $r \sim U[0.08, 0.16]$, $p_0 \sim U[0.18, 0.40]$, and $C \sim U[1.60, 3.00]$. Within each period $t$: (i) private shock $\xi_t$ arrives (baseline: prob $0.15$, $-0.30$ w.p.\ $0.7$, $+0.20$ w.p.\ $0.3$) and $K_t \leftarrow \mathrm{clip}(K_t + \xi_t, 0, 1)$; (ii) specialist observes $K_t$ and executes protocol encoder, requester updates $\hat{K}_t$; (iii) requester observes $v_t \sim U[0, v_{\max}]$ and executes $a_t = \mathbf{1}\{v_t > \tau_t^*(\hat{K}_t)\}$; (iv) post-action clipping $K_t^{\text{post}} = \mathrm{clip}(K_t - d, 0, 1)$ if $a_t=1$ else $\mathrm{clip}(K_t + r, 0, 1)$ (identical update for $\hat{K}_t^{\text{post}}$); (v) incident occurs w.p.\ $p_0(1 - K_t^{\text{post}})^2$, deducting $C$.
+
+\paragraph{2. Bellman Equation and Terminal Condition.}
+Backward induction on an $N_{\text{grid}} = 101$ uniform grid over $[0, 1]$ with $\gamma = 1.0$ and $V_T(k) \equiv 0$ computes $\tau_t^*(K) = \mathrm{clip}(0.5 c_{\max} + L(K_A) - L(K_R) + J_{t+1}^{\text{post}}(K_R) - J_{t+1}^{\text{post}}(K_A), 0, v_{\max})$, where $L(k) = C p_0 (1 - k)^2$ and $J_{t+1}^{\text{post}}(k) = \mathbb{E}_{\xi}[V_{t+1}(\mathrm{clip}(k + \xi, 0, 1))]$ with linear interpolation.
+
+\paragraph{3. Protocol Encode/Decode Rules and Dev Tuning.}
+On dev worlds $60{,}000$--$60{,}255$ ($n=256$), \texttt{E0}'s active rate is $r_{\text{dev}} = 0.1290$ ($m_{\text{exp}} = 16.5117$). \texttt{P} searches $7$ candidate pairs $\{(-0.30, 0), (-0.25, 0), (-0.20, 0), (-0.30, +0.20), (-0.25, +0.15), (0, +0.20), (0, 0)\}$ and selects $(-0.30, 0.0)$; \texttt{C} searches $6$ pairs and selects $(-0.30, 0.0)$; \texttt{T} searches $\{-0.30, -0.25, -0.20, -0.15\}$ and selects $-0.15$. At active slots, \texttt{P}/\texttt{C}/\texttt{S\_ev} pick $b \in \{0, 1\}$ minimizing $|K_t - \mathrm{clip}(\hat{K}_t + \delta_b, 0, 1)|$.
+
+\paragraph{4. Statistical Inference, Counterexamples, and Reproduction.}
+Paired differences are averaged over $2$ trajectories within each world, then equally weighted across $n = 1{,}024$ worlds ($70{,}000$--$71{,}023$) for normal-approximation $95\%$ CIs and one-sided $95\%$ non-inferiority lower bound ($\bar{d} - 1.64485\,\text{SE} > -0.001$). CE-A ($80{,}000$--$80{,}255$) uses $t \bmod 8 = 0$ shocks (prob $0.80$, effective Bellman rate $0.10$); CE-B ($81{,}000$--$81{,}255$) uses prob $0.04$, $90\%$ $-0.40$, $10\%$ $+0.20$. Exact reproduction: \texttt{python run\_b2\_d4\_v04.py} (outputs \texttt{b2\_d4\_v04\_9proto.json}) and \texttt{python export\_v04\_csv.py} (outputs \texttt{b2\_d4\_v04\_per\_world.csv}).
+
+\begin{thebibliography}{9}
+\bibitem{marschak1972team}
+J.~Marschak and R.~Radner.
+\emph{Economic Theory of Teams}.
+Yale University Press, New Haven, CT, 1972.
+
+\bibitem{blumrosen2007auctions}
+L.~Blumrosen, N.~Nisan, and I.~Segal.
+Auctions with severely bounded communication.
+\emph{Journal of Artificial Intelligence Research}, 28:233--266, 2007.
+
+\bibitem{kushilevitz1997cc}
+E.~Kushilevitz and N.~Nisan.
+\emph{Communication Complexity}.
+Cambridge University Press, Cambridge, UK, 1997.
+
+\bibitem{goren2020dispatching}
+G.~Goren, S.~Vargaftik, and Y.~Moses.
+Distributed dispatching in the parallel server model.
+In \emph{34th International Symposium on Distributed Computing (DISC 2020)}, LIPIcs, Vol.~179, pp.~14:1--14:18, 2020. (arXiv:2008.00793).
+
+\bibitem{kabir2026inframind}
+A.~Kabir, M.~Zheng, and Q.~Lou.
+INFRAMIND: Infrastructure-aware multi-agent orchestration.
+\emph{arXiv preprint arXiv:2606.11440}, 2026.
+
+\bibitem{heemels2012etc}
+W.~P. M.~H. Heemels, K.~H. Johansson, and P.~Tabuada.
+An introduction to event-triggered and self-triggered control.
+In \emph{Proceedings of the 51st IEEE Conference on Decision and Control (CDC)}, pp.~3270--3285, 2012.
+
+\bibitem{megumi_repo}
+W.~Sun.
+MEGUMI: Multi-agent organizational modeling framework (open-source repository).
+\url{https://github.com/qy-777/megumi}, 2026.
+
+\bibitem{megumi_zenodo}
+W.~Sun.
+MEGUMI: Modeling Encounters as Games Under Multilayer Interference (Version v6).
+\emph{Zenodo}, \url{https://doi.org/10.5281/zenodo.25444116}, 2026.
+\end{thebibliography}
+
+\end{document}
