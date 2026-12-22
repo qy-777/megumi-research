@@ -1,0 +1,99 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{array}
+
+\newtheorem{proposition}{Proposition}
+
+\title{\textbf{When More Accurate Agents Make Worse Collective Decisions:\\
+Accountability, Information Acquisition, and Evidence Diversity in Multi-Agent Systems}}
+\author{Wu Sun\thanks{Working Paper v0.6. Framework formalization: \cite{megumi2026zenodo}.}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+When an organization evaluates every analyst or AI agent strictly by individual factual accuracy, it optimizes a locally visible metric while underpricing an invisible public good: \emph{evidence independence}. Even a provenance-aware Bayesian judge can only eliminate double-counting of shared sources; it cannot manufacture independent evidence that members never collected. Across simulated organizational environments ($2{,}048$ environments per scale $N \in \{32, 256\}$ in our learning-regime comparison; $1{,}024$ per scale $N \in \{32, 64, 128, 256\}$ in our incentive benchmark), we establish three results. First, a static equilibrium benchmark ($1{,}024$ environments) shows that while diversified independent investigation is socially optimal in $72.2\%$ of worlds where the shared source is individually more accurate (mean optimal verification share $76.6\%$), individual truth-based penalties push best-response acquisition onto the shared source. Second, in dynamic learning at $N=256$, the exact same truth-based penalty reduces collective error under full-feedback regret matching ($-1.62\text{ pp}$) yet reverses sign under bandit learning (EXP3), raising mean individual accuracy ($+0.44\text{ to }+0.51\text{ pp}$) while increasing collective error ($+0.35\text{ to }+0.99\text{ pp}$); a hyperparameter sensitivity scan across $18$ $(\eta, \gamma, T)$ configurations confirms that this sign reversal persists across every tested setting ($+0.79\text{ to }+1.57\text{ pp}$). Third, upgrading only the downstream aggregator from majority vote ($22.20\%$ error) yields $-1.17\text{ pp}$, whereas aligning both aggregator and evaluation anchor yields $-4.83\text{ pp}$ ($+2.62\text{ pp}$ complementarity).
+\end{abstract}
+
+\section{Introduction}
+Suppose an organization evaluates every analyst strictly on objective factual accuracy and hands all reports to a provenance-aware Bayesian judge who knows exactly which reports came from which sources. What could still go wrong?
+
+Consider three analysts (with zero transcription noise), each independently correct $75\%$ of the time; their majority vote is $84.375\%$ accurate. Now introduce a shared public source that is $80\%$ accurate and independent of the private investigations. If \emph{one} analyst switches to the $80\%$ public source while the other two stay independent, optimal collective accuracy \emph{rises} to $86.25\%$. Yet if all three abandon independent investigation and copy the $80\%$ shared source, mean individual accuracy rises by $+5.0\text{ pp}$, while optimal collective accuracy \emph{drops} to $80.0\%$ (Figure~\ref{fig:p1v6_1}). Together with companion Paper 2 (where capability-only routing underprices maintenance opportunity cost), this paper illustrates a general fallacy of composition: \emph{optimizing locally visible individual metrics systematically underprices invisible organizational public goods.}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.78\linewidth]{../figs/fig1_thought_exp.pdf}
+\caption{Three-analyst thought experiment: switching from independent verification ($75\%$) to a shared source ($80\%$) raises mean individual accuracy ($+5.0\text{ pp}$) while lowering optimal collective accuracy ($-4.38\text{ pp}$); partial adoption ($2$ independent $+ 1$ shared) reaches $86.25\%$.}
+\label{fig:p1v6_1}
+\end{figure}
+
+\section{Related Work}
+Our study separates \emph{aggregating existing information} from \emph{producing new independent evidence}. In collective intelligence, \cite{selfserving2019} showed that self-serving individual rewards induce conformity, \cite{collective2025news} demonstrated in a $232$-human experiment that collective incentives reduce shared-news reliance, and \cite{pnas2025individual} showed that rewarding group-improving contributions outperforms rewarding top experts. In information economics, \cite{gerardi2008committees} studied endogenous committee acquisition, \cite{proxy2026} analyzed public proxy crowding-out, and \cite{dong2009dependence, zaigraev2010majority} studied source dependence. In multi-agent AI, \cite{kim2025correlated} documented correlated errors across $>350$ LLMs, and \cite{li2026hiddenbench} (HiddenBench) studied failures in integrating pre-distributed information. We operate strictly \emph{upstream} of HiddenBench, studying how accountability and learning rules destroy independent evidence production before aggregation begins.
+
+\section{Model, Static Equilibrium, and Analytical Results}
+Within the MEGUMI framework \cite{megumi2026zenodo}, each acquisition choice simultaneously determines an agent's individual accuracy and alters the team's evidence structure. An organization of $N \in \{32, 64, 128, 256\}$ agents faces independent binary states $S_t \in \{-1, +1\}$. Before seeing any signal, each agent chooses between paying $c_{\mathrm{ind}} \in [0.04, 0.18]$ for an independent signal ($q_{\mathrm{ind}} \in [0.58, 0.80]$) or copying a shared source ($q_{\mathrm{sh}} \in [0.66, 0.90]$) at zero cost with transcription error $e \in [0, 1/2)$. Let $K_t$ be the number of independent verifiers ($k_t^{\mathrm{ind}}$ reporting $+1$) and $m_t = N - K_t$ the number of copiers ($k_t$ reporting $+1$). The provenance-aware Bayes-optimal aggregator (an upper-bound judge with known $q_{\mathrm{ind}}, q_{\mathrm{sh}}$) computes
+\begin{equation}
+L_{\mathrm{sh}}(k_t, m_t) = \log \frac{q_{\mathrm{sh}} a + (1-q_{\mathrm{sh}})b}{(1-q_{\mathrm{sh}})a + q_{\mathrm{sh}} b}, \qquad a=(1-e)^{k_t}e^{m_t-k_t},\quad b=e^{k_t}(1-e)^{m_t-k_t},
+\end{equation}
+combined with $(2k_t^{\mathrm{ind}} - K_t)\log\frac{q_{\mathrm{ind}}}{1-q_{\mathrm{ind}}}$.
+
+\begin{proposition}[Individual Accuracy, Static Equilibrium, and Zero-Evidence Bound]
+Let $q_{\mathrm{c}} \equiv e + (1-2e)q_{\mathrm{sh}}$. Mean individual accuracy satisfies $\bar{q}_\pi = q_{\mathrm{c}} + \frac{\mathbb{E}_\pi[K]}{N}(q_{\mathrm{ind}} - q_{\mathrm{c}})$, and Bayes-optimal error satisfies $R_\pi^* \ge \Pr_\pi(K_t=0)(1 - q_{\mathrm{sh}})$. Under a truth-based individual penalty $\lambda > 0$, the private payoff advantage of independent verification over copying is $(1+\lambda)(q_{\mathrm{ind}} - q_{\mathrm{c}}) - c_{\mathrm{ind}}$, which strictly decreases in $\lambda$ whenever $q_{\mathrm{c}} > q_{\mathrm{ind}}$.
+\end{proposition}
+
+\paragraph{Static Equilibrium vs.\ Social Optimum ($1{,}024$ Environments).}
+Evaluating exact binomial Bayes-optimal aggregation across $1{,}024$ environments ($N_{\mathrm{comm}}=15$) shows that the social optimum calls for an average independent verification share of \textbf{$76.6\%$}, and in \textbf{$72.2\%$} of environments where $q_{\mathrm{sh}} > q_{\mathrm{ind}}$, diversified investigation strictly beats copying the shared source. Yet under individual truth-based accountability, private best-response acquisition collapses onto the shared source.
+
+\section{Computational Results}
+
+\subsection{Result 1: Same Accountability Rule Reverses Sign Across Learning Regimes}
+Table~\ref{tab:p1v6_a1} compares truth-based error penalties against no punishment across $2{,}048$ environments per scale ($N \in \{32, 256\}$, $16$ paired trajectories each). At $N=256$, truth-based accountability reduces Bayes-optimal error by $-1.62\text{ pp}$ under full-feedback regret matching, yet reverses sign under bandit learning (EXP3), raising mean individual accuracy ($+0.44\text{ to }+0.51\text{ pp}$) while increasing collective error ($+0.35\text{ to }+0.99\text{ pp}$), with strict same-world bidirectional reversal in $18.60\%$ ($381/2{,}048$) under constant exploration and $8.89\%$ ($182/2{,}048$) under decaying exploration. Full-feedback exponential weights also worsens collective error ($+0.950\text{ pp}$), confirming that both the update rule and feedback observability shape the boundary.
+
+\begin{table}[h]
+\centering
+\caption{Effect of Truth-Based Accountability (vs.\ No Punishment), $2{,}048$ Environments per Scale $\times$ 16 Seeds.}
+\label{tab:p1v6_a1}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llcccc}
+\toprule
+Scale $N$ (2,048 envs each) & Learning \& Feedback Regime & $\Delta R^*$ (pp) & 95\% CI (pp) & $\Delta \bar{q}$ (pp) & Joint Paradox Environments \\
+\midrule
+32  & Full-Feedback (Regret Matching) & $-1.746$ & $[-1.881, -1.611]$ & $+0.30$ & $0.00\%$ \\
+32  & Bandit EXP3 (3\% floor)         & $+0.649$ & $[+0.605, +0.693]$ & $+0.49$ & $38.38\%$ \\
+32  & Bandit EXP3 (0.25\% floor)      & $+0.480$ & $[+0.452, +0.509]$ & $+0.42$ & $35.40\%$ \\
+\midrule
+256 & Full-Feedback (Regret Matching) & $-1.616$ & $[-1.688, -1.543]$ & $+0.30$ & $0.00\%$ \\
+256 & Full-Feedback (Exp.\ Weights)   & $+0.950$ & —                  & $+0.35$ & $5.76\%$ \\
+256 & Bandit EXP3 (3\% floor)         & $+0.988$ & $[+0.925, +1.052]$ & $+0.51$ & $35.74\%$ \\
+256 & Bandit EXP3 (0.25\% floor)      & $+0.353$ & $[+0.325, +0.380]$ & $+0.44$ & $21.83\%$ \\
+256 & Bandit EXP3 (Zero-Floor)        & $+0.280$ & —                  & $+0.43$ & $18.51\%$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\paragraph{EXP3 Hyperparameter Sensitivity Scan ($18$ Configurations).}
+To verify that the bandit sign reversal is not an artifact of a single learning rate, exploration floor, or short horizon, Figure~\ref{fig:p1v6_sens} scans $\eta \in \{0.01, 0.04, 0.10\}$, $\gamma \in \{0.01, 0.05, 0.10\}$, and $T \in \{4{,}096, 8{,}192\}$. Collective error increases under truth-based penalties across \textbf{all $18$ configurations} ($+0.79\text{ to }+1.57\text{ pp}$, positive in $64.1\%\text{--}87.5\%$ of environments) while mean individual accuracy rises ($+0.18\text{ to }+0.72\text{ pp}$).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.82\linewidth]{fig_p1_v06_exp3_sensitivity.pdf}
+\caption{v0.6 Robustness Check: EXP3 collective error increase ($\Delta R^* > 0$) persists across all $18$ combinations of learning rate $\eta$, exploration floor $\gamma$, and horizon $T$.}
+\label{fig:p1v6_sens}
+\end{figure}
+
+\subsection{Result 2: Decision--Evaluation Complementarity and Dissent Boundary}
+In our $2\times 2$ policy experiment ($4{,}096$ environments), collective error is $22.20\%$ under majority decision + majority evaluation, $21.16\%$ when only evaluation is upgraded, $21.03\%$ when only the aggregator is upgraded ($-1.17\text{ pp}$), and $17.37\%$ when both are aligned ($-4.83\text{ pp}$), yielding a $+2.622\text{ pp}$ complementarity (95\% CI $[+2.422, +2.823]$). In our incentive benchmark ($1{,}024$ environments per scale $N \in \{32, 64, 128, 256\}$), collective rewards \cite{collective2025news} ($0.36\%$ error at $N=256$) and an adapted Correct-Minority Bonus inspired by \cite{pnas2025individual} ($0.55\%$) both reverse degradation under honest verification; once zero-cost unverified dissent is permitted, $19.3\text{--}19.8\%$ of actions game the bonus, offsetting $101.5\%$ ($N=32$), $82.7\%$ ($N=64$), $65.2\%$ ($N=128$), and $57.4\%$ ($N=256$) of the collective gain.
+
+\section{Discussion, Practical Implications, and Open Resources}
+For human teams and multi-agent AI pipelines, our findings point to four concrete design principles: (1) track provenance and separate \emph{agent count} from \emph{independent source count}; (2) reserve dedicated verification budgets for agents that do not see shared summaries before checking; (3) align evaluation anchors with the final provenance-aware aggregator; and (4) verify independent evidence acquisition rather than rewarding raw dissent frequency. The MEGUMI formalization is documented in \cite{megumi2026zenodo}, with open-source entry points at \url{https://github.com/qy-777/megumi} (SDK), \url{https://github.com/qy-777/megumi-benchmark} (Benchmark), and \url{https://qy-777.github.io/megumi-lab/} (Lab).
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

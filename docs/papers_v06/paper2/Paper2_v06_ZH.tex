@@ -1,0 +1,105 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{xeCJK}
+\setCJKmainfont{SimSun}
+\setCJKsansfont{Microsoft YaHei}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{array}
+
+\title{\textbf{能力可见性、机会成本派单与多主体组织中的持续角色漂移}}
+\author{Wu Sun\thanks{Working Paper v0.6 中文完整学术版（与英文版逐节等价）。框架形式化见 \cite{megumi2026zenodo}。}}
+\date{2026 年 12 月}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+当组织只针对局部可见的执行指标做优化时，往往会系统性地低估长期预防性维护这类不可见的公共品。本文研究一名同时擅长解决紧急故障的长期规划者：按能力派单能提高即时产出，而一律拒绝求助则能守住维护安全。在 $4{,}096$ 种模拟组织环境（每环境 $16$ 条配对轨迹）中，将实时维护机会成本纳入派单判断后，平均净福利提升至 $+0.2248$（完全不派单为 $+0.1438$，仅按能力派单为 $-0.0268$）：相比完全不向专家派单，每百期额外解决 $10.72$ 单紧急任务，却只增加 $0.16$ 次事故；相比单纯按能力派单，每百期仅少解决 $1.73$ 单，却减少了 $6.19$ 次事故，在 $2{,}827/4{,}096$ 种环境（约 $69\%$）中严格胜过其余两种方案。与全 $4{,}096$ 种环境的集中式马尔可夫决策过程（MDP）精确最优上界对比表明，简单的机会成本规则（$\phi=4.5$）拿到了相对严格拒绝最优超额收益的 $\mathbf{94.9\%}$（$+0.2453$ vs.\ $+0.2509$），且在 $\phi \in [3, 8]$ 区间内高度平缓。最后，在互补的基础路由模型中，大多数未干预轨迹在 $2{,}048$ 期窗口内未能恢复，更换规划者并清空个人记忆可将持续恢复降至 $417.5$ 期（右删失 $1.12\%$），而进一步重置同事求助习惯可再缩短 $255.6$ 期至 $161.9$ 期（右删失 $0.44\%$）。
+\end{abstract}
+
+\section{引言}
+今天大多数多 Agent 调度器与人类组织在面对紧急任务时都会问同一个问题：\emph{哪个专家最擅长完成这项任务？}然而，当该专家同时维护着一项不可见的公共品——系统长期健康度——另一个问题同样关键：\emph{如果把这项任务交给它，它原本应该完成的什么预防工作会被牺牲？}与姊妹篇 Paper 1（个人准确率考核低估“证据独立性”公共品）相呼应，本文提出一条统一命题：\textbf{当组织为局部可见指标优化时，会系统性低估不可见的公共品。}
+
+有经验的管理者会问：\emph{既然救火伤害维护，让规划者一律拒绝求助不就好了？}只要备选团队始终接单，一律拒绝确实能保住维护，但当系统健康时，把最擅长处理难题的人锁在门外会错失大量可解决的紧急任务。反过来，只按能力派单对单笔订单合理，却会逐步挤占维护直至事故爆发。本文在同一批配对轨迹上，将“能力加实时机会成本派单”与两种极端方案以及集中式 MDP 精确上界全面比较，证明简单规则即可拿到理论最优收益的 $94.9\%$。
+
+\section{相关工作}
+运筹学已在集中式单决策者模型中证明了状态阈值与机会成本维护策略的最优性 \cite{barlow1960optimum, puterman1994mdp}。在此基础上，本文将状态依赖的机会成本派单放进\textbf{分散式组织演化}问题中，统一考察可见成功、同事信念学习、维护挤占与跨人员更替惯性。组织科学中，\cite{levine2012knowledge} 揭示了求助集中导致的专家过载，\cite{repenning2001firefighting} 形式化了积压驱动的救火陷阱，\cite{holmstrom1991multitask, benson2019peter} 分析了多任务激励与晋升错配，\cite{routines2016rob, tms2026icc} 探讨了交互记忆惯例；在多 Agent 领域，ATC \cite{atc2026role} 防范显式角色越权，而本文解决合规协助下的\textbf{任务分配型角色漂移}。
+
+\section{模型：两套设定与机会成本派单规则}
+在 MEGUMI 框架 \cite{megumi2026zenodo} 中，行动消耗具有跨期机会成本的资源，并改变他人未来决策。我们在 $4{,}096$ 种环境（$\Delta s\in[0.25,0.60]$，$V_{\mathrm{help}}\in[0.40,1.20]$，$C_{\mathrm{acc}}\in[2.5,6.0]$，$\lambda\in[0.45,0.90]$）中检验两套设定：（1）\textbf{16 名自主求助者扩展模型}（主比较），求助者初始信念 $0.40$，直接求助按 $\hat{s}_{r,t+1}=0.85\hat{s}_{r,t}+0.15\mathbf{1}\{\text{解决}\}$ 更新，未求助时以 $5\%$ 概率接收声誉信号更新；隐藏能力时信念停留在 $0.40<0.50$，无人派单，与一律拒绝等价。（2）\textbf{基础组织路由模型}（换人分解），将同事路由惯性隔离为单一状态变量 $G_t$，隐藏记录时派单概率固定为 $0.15$。
+
+每期接单最多占用 $0.70$ 维护容量，磨损按 $w_{t+1}=\mathrm{clip}(w_t+\delta_w-\delta_m m_t,0,1)$ 演化（$\delta_w=0.08,\delta_m=0.14$），事故概率 $p_{\mathrm{acc}}(w_{t+1})=0.03+0.36w_{t+1}^2$。在\textbf{联合派单规则}下，仅当满足下式时派给规划者：
+\begin{equation}
+(\hat{s}_{r,t} - s_{\mathrm{back}}) V_{\mathrm{help}} > C_{\mathrm{opp}}(w_t), \qquad C_{\mathrm{opp}}(w_t) = 0.36 \cdot (2 w_t \delta_m) \cdot C_{\mathrm{acc}} \cdot \phi,
+\label{eq:zh_p2v6_opp}
+\end{equation}
+其中 $\phi=4.5$ 为有效前瞻视界权重；固定参数时式~(\ref{eq:zh_p2v6_opp}) 等价于磨损红线 $w_t < w^*$。
+
+\section{计算实验结果}
+
+\subsection{结果一：产出事故权衡与集中式 MDP 最优上界}
+表~\ref{tab:zh_p2v6_main} 与图~\ref{fig:zh_p2v6_main} 汇总了 $16$ 名求助者模型的主比较。相比完全不向专家派单，联合规则每百期\textbf{额外解决 $10.72$ 单，仅增加 $0.16$ 次事故}（$+0.1438 \to +0.2248$）；相比单纯按能力派单，每百期\textbf{仅少解决 $1.73$ 单，却减少 $6.19$ 次事故}（$-0.0268 \to +0.2248$），在 $2{,}827/4{,}096$ 种环境（约 $69\%$）中严格胜出。
+
+\begin{table}[h]
+\centering
+\caption{16 名求助者扩展模型主比较（4,096 种环境 $\times$ 16 配对种子）。}
+\label{tab:zh_p2v6_main}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+16 名求助者模型，高能力规划者 & 每百期解决订单 & 每百期事故 & 每期净福利 \\
+\midrule
+隐藏能力（无人派给规划者；与低能力基准相同） & $33.72$ & $3.00$ & $+0.1438$ \\
+按能力判断派单 & $46.17$ & $9.35$ & $-0.0268$ \\
+\textbf{能力与维护机会成本联合派单（$\phi=4.5$）} & $\mathbf{44.44}$ & $\mathbf{3.16}$ & $\mathbf{+0.2248}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\linewidth]{../v05/fig_main_p2_v05.pdf}
+\caption{主图（16 名求助者模型，$4{,}096$ 种环境 $\times$ $16$ 配对种子）。左：每百期解决订单与事故次数；右：每期平均净福利。}
+\label{fig:zh_p2v6_main}
+\end{figure}
+
+\paragraph{集中式 MDP 上界、$\phi$ 稳健性与带噪声誉检验。}
+为检验 $\phi=4.5$ 距离理论最优有多远，我们在全 $4{,}096$ 种环境上求解了集中式平均回报 MDP 精确上界（$101$ 状态相对值迭代）并扫描 $\phi \in [0, 24]$（图~\ref{fig:zh_p2v6_mdp}）。集中式 MDP 上界平均净福利为 $+0.2509$（严格拒绝 $+0.1414$，仅按能力 $-0.5947$）；简单规则 $\phi=4.5$ 达到 $+0.2453$，拿到了相对严格拒绝最优超额收益的 \textbf{$94.9\%$}，且在 $\phi \in [3, 8]$ 上高度平缓。此外，将精确声誉更新替换为带噪观测（$\mathcal{N}(0, 0.15^2)$）后净福利几乎不变（$+0.1481$ vs.\ $+0.1479$），说明结论不依赖全知声誉。
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\linewidth]{fig_p2_v06_mdp_phi.pdf}
+\caption{v0.6 理论锚点（$4{,}096$ 种环境）：左图为不同 $\phi$ 与集中式 MDP 最优上界（$+0.2509$）对比，$\phi=4.5$ 捕获 $94.9\%$ 最优超额收益；右图为 $\phi\in[3,8]$ 的事故率平缓平台。}
+\label{fig:zh_p2v6_mdp}
+\end{figure}
+
+\subsection{结果二：可见性漂移与跨人员更替的组织惯性}
+基础模型中，提高规划者可见能力使平均净福利从 $+0.1083$ 降至 $-0.1530$（$50.34\%$ 环境降幅超 $0.01$），隐藏记录则升至 $+0.1645$。表~\ref{tab:zh_p2v6_c2} 报告了同一漂移状态出发的换人分解：不干预时绝大多数轨迹在 $2{,}048$ 期窗口内未能恢复（截断均值 $1{,}999.9$ 期）；更换规划者并清空个人记忆降至 $417.5$ 期（右删失 $1.12\%$）；进一步重置同事求助习惯可再缩短 $255.6$ 期至 $161.9$ 期（右删失 $0.44\%$）。
+
+\begin{table}[h]
+\centering
+\caption{基础模型跨人员更替恢复分解（4,096 种环境 $\times$ 16 种子）。}
+\label{tab:zh_p2v6_c2}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+干预方式（从同一已漂移状态出发） & 持续恢复时间 $T_{\mathrm{sust}}$ & 右删失比例（2,048 期） & 干预后净福利 \\
+\midrule
+不干预（窗口内多数未恢复） & $1{,}999.9$（截断） & 多数 & $-0.1530$ \\
+更换规划者并清空个人记忆 & $417.5$ & $1.12\%$ & $+0.1189$ \\
+更换 + 清记忆 + 25\% 保护工时 & $417.4$ & $1.12\%$ & $+0.1191$ \\
+更换 + 清记忆 + \textbf{重置同事求助习惯} & $\mathbf{161.9}$ & $\mathbf{0.44\%}$ & $\mathbf{+0.1248}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{讨论与开源入口}
+执行能力只能决定今天能创造多少价值，长期职责决定了调用它需要放弃多少价值。简单机会成本规则无需复杂动态规划即可拿到集中式 MDP 最优超额收益的 $94.9\%$，可直接通过积压优先级计价与换岗路由重置落地。MEGUMI 理论形式化见 \cite{megumi2026zenodo}，开源入口见 SDK（\url{https://github.com/qy-777/megumi}）、Benchmark（\url{https://github.com/qy-777/megumi-benchmark}）与交互式 Lab（\url{https://qy-777.github.io/megumi-lab/}）。
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

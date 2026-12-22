@@ -1,0 +1,97 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{xeCJK}
+\setCJKmainfont{SimSun}
+\setCJKsansfont{Microsoft YaHei}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{array}
+
+\newtheorem{proposition}{命题}
+
+\title{\textbf{当更准确的主体做出更糟糕的集体决策：\\
+多主体系统中的责任、信息获取与证据多样性}}
+\author{Wu Sun\thanks{Working Paper v0.6 中文完整学术版（与英文版逐节等价）。框架形式化见 \cite{megumi2026zenodo}。}}
+\date{2026 年 12 月}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+当组织严格按个人客观事实准确率考核每位分析师或 AI Agent 时，它优化了局部可见的个人指标，却低估了一项不可见的公共品——\textbf{证据独立性}。即便是完全了解信源依赖关系的出处感知贝叶斯裁判，也只能消除共享信源的重复计票，却无法补做成员从未开展的独立调查。跨模拟组织环境（学习机制比较每规模 $N\in\{32,256\}$ 各 $2{,}048$ 个环境；激励对标每规模 $N\in\{32,64,128,256\}$ 各 $1{,}024$ 个环境），本文确立三项结果：第一，静态均衡基准（$1{,}024$ 个环境）表明，当共享信源个体更准时，在 $72.2\%$ 的环境中分散独立调查严格优于复制共享源（社会最优平均独立核查比例 $76.6\%$），但按事实罚错会把个体最优反应推向共享源；第二，动态学习中（$N=256$），同一套事实追责制度在全反馈遗憾匹配下降低集体错误（$-1.62\text{ pp}$），在 Bandit 学习（EXP3）下却反向推高集体错误（$+0.35\text{--}0.99\text{ pp}$）并提高平均个体准确率（$+0.44\text{--}0.51\text{ pp}$），跨越 $18$ 组 $(\eta,\gamma,T)$ 超参数扫描均稳健存在（$+0.79\text{--}1.57\text{ pp}$）；第三，相对多数决基线（$22.20\%$ 错误率），仅升级聚合器仅降 $-1.17\text{ pp}$，同步对齐聚合器与考核锚点可降 $-4.83\text{ pp}$（净正互补 $+2.62\text{ pp}$）。
+\end{abstract}
+
+\section{引言}
+设想一家组织严格按客观事实准确率考核每位分析师，并把所有报告交给完全了解信源依赖关系的出处感知贝叶斯裁判。这样还有什么会出错？
+
+设想三名分析师（无转抄噪声），每人独立核查准确率为 $75\%$，多数决正确率为 $84.375\%$。现在引入一份独立于私人核查的 $80\%$ 公共信源：如果\textbf{一人}改用该公共信源、另两人继续独立核查，最优集体准确率\textbf{升至 $86.25\%$}；但如果三人全部改用该公共信源，平均个体准确率提高了 $+5.0\text{ pp}$，最优集体准确率却\textbf{跌至 $80.0\%$}（图~\ref{fig:zh_p1v6_1}）。与姊妹篇 Paper 2（仅按能力派单低估维护机会成本）相呼应，本文揭示了一条普遍的合成谬误：\textbf{为局部可见指标优化时，组织会系统性低估不可见的公共品。}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.78\linewidth]{../figs/fig1_thought_exp.pdf}
+\caption{三名分析师思想实验：全面转向共享信源（$80\%$）提高平均个人准确率（$+5.0\text{ pp}$）却降低最优集体准确率（$-4.38\text{ pp}$）；局部采用（$2$ 独立 $+ 1$ 共享）可达 $86.25\%$。}
+\label{fig:zh_p1v6_1}
+\end{figure}
+
+\section{相关工作}
+本研究区分“聚合已有信息”与“生产新的独立证据”。集体智能文献中，\cite{selfserving2019} 表明自利型个人奖励诱发从众，\cite{collective2025news} 通过 $232$ 人实验证明集体激励减少共享新闻依赖，\cite{pnas2025individual} 表明奖励群体贡献优于奖励顶尖专家。信息经济学中，\cite{gerardi2008committees, proxy2026, dong2009dependence, zaigraev2010majority} 研究了内生信息采购与信源依赖。多 Agent AI 领域中，\cite{kim2025correlated} 审计了逾 $350$ 个大模型的普遍相关错误，\cite{li2026hiddenbench}（HiddenBench）研究了预分配信息的推理整合失败；本文位于其严格上游，研究追责与学习规则如何在聚合之前摧毁独立证据生产。
+
+\section{模型、静态均衡与理论命题}
+在 MEGUMI 框架 \cite{megumi2026zenodo} 中，每次信息采购同时改变个人准确率与团队证据结构。$N\in\{32,64,128,256\}$ 个主体面对独立对称二元真值，在观察信号前选择支付 $c_{\mathrm{ind}}\in[0.04,0.18]$ 获取独立私人信号（$q_{\mathrm{ind}}\in[0.58,0.80]$），或零成本转抄共同信源（$q_{\mathrm{sh}}\in[0.66,0.90]$，转抄错误率 $e\in[0,1/2)$）。出处感知贝叶斯最优聚合器（已知 $q_{\mathrm{ind}}, q_{\mathrm{sh}}$ 的上界裁判）结合 $K_t$ 名独立核查者（$k_t^{\mathrm{ind}}$ 报 $+1$）与 $m_t=N-K_t$ 名转抄者（$k_t$ 报 $+1$）的对数似然比 $L_{\mathrm{sh}}(k_t,m_t)=\log\frac{q_{\mathrm{sh}}a+(1-q_{\mathrm{sh}})b}{(1-q_{\mathrm{sh}})a+q_{\mathrm{sh}}b}$ 作出判决。
+
+\begin{proposition}[个体准确率、静态均衡与零证据下界]
+令 $q_{\mathrm{c}}\equiv e+(1-2e)q_{\mathrm{sh}}$。平均个体准确率满足 $\bar{q}_\pi=q_{\mathrm{c}}+\frac{\mathbb{E}_\pi[K]}{N}(q_{\mathrm{ind}}-q_{\mathrm{c}})$，贝叶斯最优错误率满足 $R_\pi^*\ge \Pr_\pi(K_t=0)(1-q_{\mathrm{sh}})$。在按事实罚错强度 $\lambda>0$ 下，独立核查相对复制的私人净收益差为 $(1+\lambda)(q_{\mathrm{ind}}-q_{\mathrm{c}})-c_{\mathrm{ind}}$，当 $q_{\mathrm{c}}>q_{\mathrm{ind}}$ 时随 $\lambda$ 严格递减。
+\end{proposition}
+
+\paragraph{静态均衡与社会最优对比（$1{,}024$ 个环境）。}
+在 $1{,}024$ 个环境（$N_{\mathrm{comm}}=15$）上的精确二项贝叶斯计算表明，社会最优平均需要 \textbf{$76.6\%$} 的独立核查比例，且在 \textbf{$72.2\%$} 的 $q_{\mathrm{sh}}>q_{\mathrm{ind}}$ 环境中，分散核查严格优于复制共享源；但个体按事实追责下的私人最优反应会坍缩至全面复制。
+
+\section{计算实验结果}
+
+\subsection{结果一：同一事实追责制度跨学习条件反向}
+表~\ref{tab:zh_p1v6_a1} 在每规模 $2{,}048$ 个环境（$N\in\{32,256\}$，每环境 $16$ 轨迹）中比较按事实罚错与无处罚。在 $N=256$ 下，全反馈遗憾匹配降错 $-1.62\text{ pp}$，而 EXP3 反向增错 $+0.35\text{--}0.99\text{ pp}$ 且提高平均个体准确率 $+0.44\text{--}0.51\text{ pp}$（严格同环境双向翻转分别为 $18.60\%$ 与 $8.89\%$）。全反馈指数权重同样恶化 $+0.950\text{ pp}$，说明更新规则与反馈可观测性共同界定边界。
+
+\begin{table}[h]
+\centering
+\caption{客观事实追责（相对无处罚基准），每规模 2,048 个环境 $\times$ 16 种子。}
+\label{tab:zh_p1v6_a1}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llcccc}
+\toprule
+规模 $N$（各 2,048 环境） & 学习与反馈机制 & $\Delta R^*$ (pp) & 95\% CI (pp) & $\Delta \bar{q}$ (pp) & 联合悖论环境占比 \\
+\midrule
+32  & 全反馈（遗憾匹配） & $-1.746$ & $[-1.881, -1.611]$ & $+0.30$ & $0.00\%$ \\
+32  & Bandit EXP3（3\% 下限） & $+0.649$ & $[+0.605, +0.693]$ & $+0.49$ & $38.38\%$ \\
+32  & Bandit EXP3（0.25\% 下限） & $+0.480$ & $[+0.452, +0.509]$ & $+0.42$ & $35.40\%$ \\
+\midrule
+256 & 全反馈（遗憾匹配） & $-1.616$ & $[-1.688, -1.543]$ & $+0.30$ & $0.00\%$ \\
+256 & 全反馈（指数权重） & $+0.950$ & — & $+0.35$ & $5.76\%$ \\
+256 & Bandit EXP3（3\% 下限） & $+0.988$ & $[+0.925, +1.052]$ & $+0.51$ & $35.74\%$ \\
+256 & Bandit EXP3（0.25\% 下限） & $+0.353$ & $[+0.325, +0.380]$ & $+0.44$ & $21.83\%$ \\
+256 & Bandit EXP3（零下限） & $+0.280$ & — & $+0.43$ & $18.51\%$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\paragraph{EXP3 超参数敏感性扫描（$18$ 组配置）。}
+为排除单组超参数或未收敛假象，图~\ref{fig:zh_p1v6_sens} 扫描了 $\eta\in\{0.01,0.04,0.10\}$、$\gamma\in\{0.01,0.05,0.10\}$ 与 $T\in\{4{,}096,8{,}192\}$：\textbf{全部 $18$ 组配置}下按事实罚错均导致集体错误上升（$+0.79\text{--}1.57\text{ pp}$，正效应占比 $64.1\%\text{--}87.5\%$），同时平均个体准确率提高（$+0.18\text{--}0.72\text{ pp}$）。
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.82\linewidth]{fig_p1_v06_exp3_sensitivity.pdf}
+\caption{v0.6 稳健性检验：跨越全部 $18$ 组学习率 $\eta$、探索下限 $\gamma$ 与视界 $T$，EXP3 下的集体错误上升（$\Delta R^* > 0$）稳健存在。}
+\label{fig:zh_p1v6_sens}
+\end{figure}
+
+\subsection{结果二：决策与考核互补及异议边界}
+在四格政策实验（$4{,}096$ 个环境）中，双多数基线错误率为 $22.20\%$，仅改考核为 $21.16\%$，仅升级聚合器为 $21.03\%$（$-1.17\text{ pp}$），同步对齐降至 $17.37\%$（$-4.83\text{ pp}$），正互补 $+2.622\text{ pp}$（95\% CI $[+2.422, +2.823]$）。在激励对标（每规模 $1{,}024$ 个环境）中，集体激励 \cite{collective2025news} 与受 \cite{pnas2025individual} 启发改编的正确少数奖励在诚实核查下均逆转恶化；允许零成本未核实异议后，约 $19.3\text{--}19.8\%$ 的行动套利，在不同规模下抵消 $101.5\%$（$N=32$）、$82.7\%$（$N=64$）、$65.2\%$（$N=128$）与 $57.4\%$（$N=256$）的集体减错收益。
+
+\section{讨论、实践启示与开源入口}
+对人类团队与多 Agent 研发流水线而言，本文指向四条直接可落地的设计原则：（1）记录证据出处，区分“Agent 数量”与“独立信源数量”；（2）为独立核查者预留预算，确保核查前不读取共享摘要；（3）将考核锚点与出处感知聚合器对齐；（4）核验独立证据生产而非单纯奖励反对频率。MEGUMI 形式化见 \cite{megumi2026zenodo}，开源入口见 SDK（\url{https://github.com/qy-777/megumi}）、Benchmark（\url{https://github.com/qy-777/megumi-benchmark}）与交互式 Lab（\url{https://qy-777.github.io/megumi-lab/}）。
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

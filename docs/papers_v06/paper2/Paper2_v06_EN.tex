@@ -1,0 +1,107 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{array}
+
+\title{\textbf{Capability Visibility, Opportunity-Cost Routing, and Persistent Role Drift in Multi-Agent Organizations}}
+\author{Wu Sun\thanks{Working Paper v0.6. Framework formalization: \cite{megumi2026zenodo}.}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+When an organization optimizes for locally visible execution metrics, it systematically underprices invisible public goods such as long-term preventive maintenance. We study a specialist responsible for preventive maintenance---a \emph{planner}---who is also highly effective at solving urgent operational problems. Routing urgent tasks by capability improves immediate problem-solving, whereas refusing all urgent requests protects maintenance time. Across $4{,}096$ simulated organizational environments ($16$ paired trajectories each), incorporating real-time maintenance opportunity cost into routing raises mean net welfare to $+0.2248$ (versus $+0.1438$ under zero routing to the planner and $-0.0268$ under capability-only routing): relative to never routing to the planner, it solves $10.72$ more urgent orders per $100$ periods at the cost of only $0.16$ additional accidents; relative to capability-only routing, it gives up $1.73$ solved orders while avoiding $6.19$ accidents, strictly outperforming both alternatives in $2{,}827$ of $4{,}096$ environments (about $69\%$). Benchmarking against a centralized Markov decision process (MDP) upper bound across all $4{,}096$ environments shows that our simple opportunity-cost rule ($\phi=4.5$) captures $\mathbf{94.9\%}$ of the optimal MDP gain over strict refusal ($+0.2453$ vs.\ $+0.2509$) and remains flat across $\phi \in [3, 8]$. Finally, in a complementary organizational-routing model, visibility-driven role drift persists across personnel turnover: whereas most unaddressed trajectories fail to recover within the $2{,}048$-period window, replacing the planner and clearing personal memory yields a $417.5$-period recovery ($1.12\%$ right-censored), and resetting colleagues' routing habits cuts recovery by a further $255.6$ periods to $161.9$ ($0.44\%$ right-censored).
+\end{abstract}
+
+\section{Introduction}
+Organizations and multi-agent AI schedulers routinely optimize for locally visible performance: \emph{which specialist is most likely to solve today's urgent task?} Yet when that specialist also maintains an invisible public good---long-term preventive system health---a second question is equally decisive: \emph{what preventive work is displaced if we assign this task to them today?} Together with companion Paper 1 (where individual accuracy incentives underprice the public good of evidence independence), this paper develops a unified theme: \emph{visible competence creates an information externality that harms organizations when opportunity cost goes unpriced.}
+
+An experienced manager will naturally ask: \emph{if firefighting harms maintenance, why not simply prohibit the planner from taking urgent requests?} When a backup team handles every refused order, strict refusal protects maintenance and no order vanishes. However, strict refusal forfeits substantial operational value whenever the system is healthy. Conversely, capability-only routing is locally rational for each request yet erodes preventive maintenance until accidents dominate. Evaluating a third option---routing by both capability and real-time maintenance opportunity cost---against both extremes and against an exact centralized MDP upper bound shows that a simple opportunity-cost rule captures $94.9\%$ of the theoretical optimum.
+
+\section{Related Work}
+Operations research has established that state-dependent threshold policies are optimal for single-decision-maker preventive maintenance and dynamic scheduling \cite{barlow1960optimum, puterman1994mdp}. Building on that foundation, we embed state-dependent opportunity-cost routing inside a \emph{decentralized organizational evolution} problem where visible helping success updates peer beliefs, peer beliefs reshape future task allocation, task allocation crowds out maintenance, and colleagues' routing habits persist across turnover. In organization science, \cite{levine2012knowledge} showed that concentrated help-seeking overloads experts, \cite{repenning2001firefighting} formalized backlog-driven firefighting traps, \cite{holmstrom1991multitask, benson2019peter} analyzed multitask incentives and promotion mismatch, and \cite{routines2016rob, tms2026icc} studied transactive memory routines. In multi-agent AI, Agent Trajectory Control (ATC) \cite{atc2026role} prevents explicit role-contract violations; our study addresses \emph{role drift through legal task allocation}.
+
+\section{Model: Two Specifications and the Opportunity-Cost Rule}
+Within the MEGUMI framework \cite{megumi2026zenodo}, every action consumes resources with intertemporal opportunity cost and emits signals that alter observers' future decisions. We evaluate two specifications across $4{,}096$ environments (splitmix64 generator, $\Delta s \in [0.25, 0.60]$, $V_{\mathrm{help}} \in [0.40, 1.20]$, $C_{\mathrm{acc}} \in [2.5, 6.0]$, $\lambda \in [0.45, 0.90]$):
+\begin{enumerate}
+\item \textbf{Extended 16-Requester Model} (primary routing comparison): $16$ autonomous requesters each maintain an individual belief $\hat{s}_{r,t}$ ($\hat{s}_{r,0} = 0.40$, updated via $\hat{s}_{r,t+1} = 0.85\hat{s}_{r,t} + 0.15\mathbf{1}\{\text{solved}\}$ on direct help, and with $5\%$ probability via peer reputation $\hat{s}_{r,t+1} = 0.90\hat{s}_{r,t} + 0.10 s_{\mathrm{obs}}$ when routed to the backup $s_{\mathrm{back}} = 0.50$). When capability is hidden, beliefs remain at $0.40 < 0.50$, so zero orders route to the planner (matching strict refusal).
+\item \textbf{Base Organizational-Routing Model} (turnover decomposition): aggregate peer routing propensity $G_t \in [0.10, 0.95]$ and personal memory $M_t$ isolate routing inertia as a single state variable; hiding success fixes routing at $0.15$ (occasional help, not total refusal).
+\end{enumerate}
+
+In each period $t$, taking an urgent order consumes up to $0.70$ of maintenance capacity ($m_t \in [0,1]$), system wear evolves as $w_{t+1} = \mathrm{clip}(w_t + \delta_w - \delta_m m_t, 0, 1)$ ($\delta_w = 0.08, \delta_m = 0.14$), and an accident occurs with probability $p_{\mathrm{acc}}(w_{t+1}) = 0.03 + 0.36 w_{t+1}^2$. Period net welfare is $W_t = V_{\mathrm{help}}\mathbf{1}(\text{solved}_t) - C_{\mathrm{acc}}\mathbf{1}(\text{accident}_t)$. Under the \textbf{joint capability + opportunity-cost rule}, a requester routes to the planner iff
+\begin{equation}
+(\hat{s}_{r,t} - s_{\mathrm{back}}) V_{\mathrm{help}} > C_{\mathrm{opp}}(w_t), \qquad C_{\mathrm{opp}}(w_t) = 0.36 \cdot (2 w_t \delta_m) \cdot C_{\mathrm{acc}} \cdot \phi,
+\label{eq:p2v6_opp}
+\end{equation}
+where $\phi = 4.5$ represents an effective forward-looking horizon weight. For fixed parameters, Eq.~(\ref{eq:p2v6_opp}) is mathematically equivalent to a wear threshold $w_t < w^* = \frac{(\hat{s}_{r,t}-s_{\mathrm{back}})V_{\mathrm{help}}}{0.72\,\delta_m C_{\mathrm{acc}}\phi}$.
+
+\section{Computational Results}
+
+\subsection{Result 1: Operational Output, Accident Risk, and the Centralized MDP Bound}
+Table~\ref{tab:p2v6_main} and Figure~\ref{fig:p2v6_main} compare the three high-capability regimes in the $16$-requester model ($4{,}096$ environments $\times$ $16$ paired seeds). Relative to zero routing to the planner, the joint rule solves \textbf{$10.72$ additional orders per $100$ periods} while adding only \textbf{$0.16$ accidents per $100$ periods} ($+0.1438 \to +0.2248$). Relative to capability-only routing, it gives up \textbf{$1.73$ solved orders} while avoiding \textbf{$6.19$ accidents} ($-0.0268 \to +0.2248$), strictly outperforming both alternatives in $2{,}827/4{,}096$ environments (about $69\%$; $17$ ties; $1{,}252$ non-wins where extreme accident costs or high urgent values favor one extreme).
+
+\begin{table}[h]
+\centering
+\caption{Primary Routing Comparison in the 16-Requester Model (4,096 Environments $\times$ 16 Paired Seeds).}
+\label{tab:p2v6_main}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+High-Capability Routing Regime (16 Requesters) & Solved / 100 Periods & Accidents / 100 Periods & Mean Net Welfare / Period \\
+\midrule
+Hidden capability (0 routed to planner; matches low-skill baseline) & $33.72$ & $3.00$ & $+0.1438$ \\
+Capability-only routing & $46.17$ & $9.35$ & $-0.0268$ \\
+\textbf{Capability + maintenance opportunity cost ($\phi=4.5$)} & $\mathbf{44.44}$ & $\mathbf{3.16}$ & $\mathbf{+0.2248}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\linewidth]{../v05/fig_main_p2_v05.pdf}
+\caption{Main Result (16-Requester Model, $4{,}096$ environments $\times$ $16$ paired seeds). Left: urgent orders solved vs.\ system accidents per $100$ periods. Right: mean net welfare per period.}
+\label{fig:p2v6_main}
+\end{figure}
+
+\paragraph{Centralized MDP Upper Bound, $\phi$ Robustness, and Noisy-Reputation Check.}
+To test whether $\phi=4.5$ is an arbitrary constant or a near-optimal shadow price, we solve the exact centralized average-reward MDP across all $4{,}096$ environments (discretizing $w \in [0,1]$ on a $101$-state grid via relative value iteration) and sweep $\phi \in [0, 24]$ (Figure~\ref{fig:p2v6_mdp}). The centralized MDP upper bound achieves mean net welfare $+0.2509$ (versus $+0.1414$ for strict refusal and $-0.5947$ for capability-only). Our simple $\phi=4.5$ rule achieves $+0.2453$ on the same stationary chain---capturing \textbf{$94.9\%$ of the optimal MDP gain over strict refusal}---and remains nearly flat across $\phi \in [3, 8]$. Furthermore, replacing exact peer reputation ($s_{\mathrm{obs}} = s_{\mathrm{plan}}$) with noisy reputation ($s_{\mathrm{obs}} = \mathrm{clip}(s_{\mathrm{plan}} + \mathcal{N}(0, 0.15^2), 0, 1)$) produces virtually identical welfare ($+0.1481$ vs.\ $+0.1479$), confirming that the mechanism does not rely on omniscient skill observation.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\linewidth]{fig_p2_v06_mdp_phi.pdf}
+\caption{v0.6 Theoretical Anchor ($4{,}096$ environments): Left: mean net welfare across $\phi$ vs.\ the exact centralized MDP upper bound ($+0.2509$); $\phi=4.5$ captures $94.9\%$ of the optimal gain over strict refusal. Right: accident rate plateau across $\phi \in [3, 8]$.}
+\label{fig:p2v6_mdp}
+\end{figure}
+
+\subsection{Result 2: Visibility-Driven Drift and Cross-Turnover Inertia}
+In the base model, raising the planner's visible skill lowers mean net welfare from $+0.1083$ to $-0.1530$ ($50.34\%$ of environments drop by $>0.01$), whereas hiding success raises net welfare to $+0.1645$. Table~\ref{tab:p2v6_c2} reports paired cross-turnover interventions starting from the same drifted state ($T_{\mathrm{sust}}$: first period where the $32$-period rolling mean of maintenance stays $\ge 90\%$ of the healthy baseline for $128$ consecutive periods, capped at $2{,}048$ periods). Without intervention, the vast majority of trajectories fail to recover within the $2{,}048$-period window (truncated mean $1{,}999.9$ periods). Replacing the planner and clearing personal memory brings sustained recovery down to $417.5$ periods ($1.12\%$ right-censored), and resetting colleagues' routing habits cuts recovery by a further $255.6$ periods to $161.9$ periods ($0.44\%$ right-censored).
+
+\begin{table}[h]
+\centering
+\caption{Cross-Turnover Recovery Decomposition in the Base Model (4,096 Environments $\times$ 16 Seeds).}
+\label{tab:p2v6_c2}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+Intervention (from identical drifted state) & Sustained Recovery $T_{\mathrm{sust}}$ & Right-Censored (at $2{,}048$) & Post Net Welfare \\
+\midrule
+No intervention (majority unrecovered in window) & $1{,}999.9$ (truncated) & Majority & $-0.1530$ \\
+Replace planner + clear personal memory & $417.5$ & $1.12\%$ & $+0.1189$ \\
+Replace + clear memory + 25\% time reserve & $417.4$ & $1.12\%$ & $+0.1191$ \\
+Replace + clear memory + \textbf{reset peer routing} & $\mathbf{161.9}$ & $\mathbf{0.44\%}$ & $\mathbf{+0.1248}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Discussion and Open Resources}
+An agent's execution capability tells us only what value it can create on today's task; its ongoing responsibility determines what value is sacrificed when it is diverted. Because a simple opportunity-cost rule captures $94.9\%$ of the centralized MDP optimum without solving dynamic programming, organizations and multi-agent schedulers can implement it directly via a backlog-based priority score paired with routing-table resets on role turnover. The MEGUMI formalization is documented in \cite{megumi2026zenodo}, with open-source entry points at \url{https://github.com/qy-777/megumi} (SDK), \url{https://github.com/qy-777/megumi-benchmark} (Benchmark), and \url{https://qy-777.github.io/megumi-lab/} (Lab).
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
