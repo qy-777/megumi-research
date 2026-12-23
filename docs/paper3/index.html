@@ -1,6 +1,30 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>When Is Branching Worthwhile? Diagnostic Information, Linear Workflows, and Conditional Policies in Agent Systems</title><meta name="citation_title" content="When Is Branching Worthwhile? Diagnostic Information, Linear Workflows, and Conditional Policies in Agent Systems"><meta name="citation_author" content="Wu Sun"><meta name="citation_publication_date" content="2026/12/22">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When Is Branching Worthwhile? Diagnostic Information, Linear Workflows, and Conditional Policies in Agent Systems</title>
+<meta name="citation_title" content="When Is Branching Worthwhile? Diagnostic Information, Linear Workflows, and Conditional Policies in Agent Systems">
+<meta name="citation_author" content="Wu Sun">
+<meta name="citation_author_institution" content="Shanghai Jiao Tong University">
+<meta name="citation_author_orcid" content="0009-0001-3304-3088">
+<meta name="citation_publication_date" content="2026/12/22">
+<meta name="citation_doi" content="10.5281/zenodo.25525281">
 <meta name="citation_pdf_url" content="https://qy-777.github.io/megumi-research/paper3/v041/Paper3_v041_EN.pdf">
-<main style="max-width:44em;margin:6% auto;padding:1em;font:18px/1.6 Georgia"><a href="../">MEGUMI Working Papers</a><h1>When Is Branching Worthwhile? Diagnostic Information, Linear Workflows, and Conditional Policies in Agent Systems</h1>Wu Sun · Working Paper v0.4.1 · December 2026
-<p><a href="v041/Paper3_v041_EN.pdf">English PDF</a> · <a href="v041/Paper3_v041_ZH.pdf">中文 PDF</a> · <a href="https://github.com/qy-777/megumi-research/releases/tag/papers-3-4-v0.4.1-r2">Source archive</a></p>
-<h2>Abstract</h2><p>When an automated SQL reporting query fails, an engineering team must choose among three recovery actions—re-reading documentation, asking the user, or inspecting the live database schema—and among three architectures: a fixed linear script, a pre-compiled conditional decision tree, or a runtime autonomous planner. This paper answers three concrete operational questions in a finite-horizon, single-fault decision model: (1) what failure feedback actually justifies branching?, (2) why can two diagnostic tools with identical accuracy (66.7%) and identical mutual information (0.918 bits) yield opposite decision values (+0.333 versus 0.000)?, and (3) why is the most valuable diagnostic tool to own not always the first tool to call? We prove a Fixed Linear Workflow Equivalence Theorem: without a separate diagnostic action and whenever non-terminal failures carry no signal that can separate optimal continuation actions, exact dynamic programming equals the best pre-compiled linear sequence among 16 legal subsequences. Placing local information value, immediate-over-deferred advantage, and global tool value on the same SQL decision node, we show that in 4,096 simulated parameter worlds a paid diagnostic probe raises mean net welfare from 0.513275 to 0.532105 (+0.018830), with strictly positive option value in 54.88% of worlds (35.79% diagnose first, 19.09% diagnose only after an initial failure) and a realized probe trigger rate of 40.28%. In any known finite model with unbounded tree capacity, the optimal adaptive policy compiles into a static conditional tree with identical expected payoff; runtime autonomy is not proven superior to conditional trees within this boundary.</p></main></html>
+<meta name="citation_abstract_html_url" content="https://qy-777.github.io/megumi-research/paper3/">
+</head>
+<body style="max-width:44em;margin:6% auto;padding:1em;font:18px/1.6 Georgia">
+<p><a href="../">← MEGUMI Research</a> · <a href="../formal-v6/">Formal Theory v6</a></p>
+<h1>When Is Branching Worthwhile? Diagnostic Information, Linear Workflows, and Conditional Policies in Agent Systems</h1>
+<p><strong>Wu Sun</strong> (Shanghai Jiao Tong University · <a href="https://orcid.org/0009-0001-3304-3088">ORCID</a>) · Working Paper v0.4.1 · December 2026</p>
+<p>
+  <a href="v041/Paper3_v041_EN.pdf">English PDF (v0.4.1)</a> ·
+  <a href="v041/Paper3_v041_ZH.pdf">中文 PDF (v0.4.1)</a> ·
+  <a href="https://doi.org/10.5281/zenodo.25525281">Zenodo DOI: 10.5281/zenodo.25525281</a> ·
+  <a href="https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7854583">SSRN 7854583</a> ·
+  <a href="https://github.com/qy-777/megumi-research/releases/tag/papers-3-4-v0.4.1-r2">Source archive</a>
+</p>
+<h2>Abstract</h2>
+<p>When an automated SQL reporting query fails, an engineering team must choose among three recovery actions—re-reading documentation, asking the user, or inspecting the live database schema—and among three architectures: a fixed linear script, a pre-compiled conditional decision tree, or a runtime autonomous planner. This paper answers three concrete operational questions in a finite-horizon, single-fault decision model: (1) what failure feedback actually justifies branching?, (2) why can two diagnostic tools with identical accuracy (66.7%) and identical mutual information (0.918 bits) yield opposite decision values (+0.333 versus 0.000)?, and (3) why is the most valuable diagnostic tool to own not always the first tool to call? We prove a Fixed Linear Workflow Equivalence Theorem: without a separate diagnostic action and whenever non-terminal failures carry no signal that can separate optimal continuation actions, exact dynamic programming equals the best pre-compiled linear sequence among 16 legal subsequences. Placing local information value, immediate-over-deferred advantage, and global tool value on the same SQL decision node, we show that in 4,096 simulated parameter worlds a paid diagnostic probe raises mean net welfare from 0.513275 to 0.532105 (+0.018830), with strictly positive option value in 54.88% of worlds (35.79% diagnose first, 19.09% diagnose only after an initial failure) and a realized probe trigger rate of 40.28%. In any known finite model with unbounded tree capacity, the optimal adaptive policy compiles into a static conditional tree with identical expected payoff; runtime autonomy is not proven superior to conditional trees within this boundary.</p>
+</body>
+</html>
